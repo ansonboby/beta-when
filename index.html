@@ -43,6 +43,11 @@
     font-size: clamp(14px, 2.2vmin, 22px); }
   #loss-overlay[hidden] { display: none; }
   #loss-overlay h2 { margin: 0; color: var(--pink); font-size: clamp(26px, 6vmin, 60px); }
+  #gossip-banner { position: fixed; top: 12vh; left: 50%; transform: translate(-50%, -10px); opacity: 0;
+    pointer-events: none; background: #fff5e6; color: #2a0f24; font-weight: 800; padding: 0.5em 1.2em;
+    border: 3px solid var(--marigold); border-radius: 999px; font-size: clamp(13px, 2.2vmin, 22px);
+    transition: opacity 0.15s ease, transform 0.15s ease; }
+  #gossip-banner.show { opacity: 1; transform: translate(-50%, 0); }
 </style>
 </head>
 <body>
@@ -51,8 +56,10 @@
   <span id="function-label">Function 1</span>
   <div id="beta-meter" aria-label="BETA detection"><div class="fill"></div><span class="label">BETA!</span></div>
   <span id="hearts" aria-label="hearts remaining">♥♥♥</span>
+  <span id="distract-hud" aria-label="distract charges">DISTRACT x3</span>
   <button id="mute-btn" type="button">Sound: on</button>
 </div>
+<div id="gossip-banner" aria-live="polite"></div>
 <div id="title-overlay">
   <h1>BETA, WHEN?</h1>
   <p class="tagline">Survive the family function.</p>
@@ -99,6 +106,8 @@ const caughtBanner = document.getElementById('caught-banner');
 const lossOverlay = document.getElementById('loss-overlay');
 const lossReason = document.getElementById('loss-reason');
 const retryBtn = document.getElementById('retry-btn');
+const gossipBanner = document.getElementById('gossip-banner');
+const distractHudEl = document.getElementById('distract-hud');
 
 const state = { mode: 'title', functionNo: 1, elapsed: 0 };
 
@@ -165,6 +174,61 @@ const relatives = [
 
 const keys = new Set();
 
+// ---- Tactics: DISTRACT / FAKE CALL / "NO." ----
+
+const STAGE_HOTSPOT = { x: 800, y: 180 };
+const LURE_MS = 2500;
+const GOSSIP_LINE = "Sharma's son got a promotion!";
+
+const tactics = {
+  distractCharges: 3,
+  noCharges: 1,
+  onCall: false,
+  battery: 100,
+  lureUntil: 0,
+  boundaryPenalty: 0
+};
+
+function showGossip(text) {
+  gossipBanner.textContent = text;
+  gossipBanner.classList.add('show');
+}
+
+function hideGossip() {
+  gossipBanner.classList.remove('show');
+}
+
+function updateTacticsHud() {
+  distractHudEl.textContent = 'DISTRACT x' + tactics.distractCharges;
+}
+
+// Charges decrement only inside this guard, so a held/repeated key cannot
+// double-spend or drive the count negative (T-01-07).
+function useDistract() {
+  if (state.mode !== 'playing') return false;
+  if (state.elapsed < tactics.lureUntil) return false;
+  if (tactics.distractCharges <= 0) return false;
+  tactics.distractCharges--;
+  tactics.lureUntil = state.elapsed + LURE_MS / 1000;
+  showGossip(GOSSIP_LINE);
+  for (const rel of relatives) {
+    rel.detection = 0;
+    if (rel.state !== 'chase') {
+      rel.state = 'lured';
+      rel.chaseCooldown = 0;
+    }
+  }
+  updateTacticsHud();
+  return true;
+}
+
+function updateTactics(dt) {
+  if (tactics.lureUntil && state.elapsed >= tactics.lureUntil) {
+    hideGossip();
+    tactics.lureUntil = 0;
+  }
+}
+
 const pointer = { active: false, x: 0, y: 0, type: 'mouse' };
 
 function resetPlayer() {
@@ -225,12 +289,20 @@ function resetRun() {
   state.invulnerableUntil = 0;
   state.caughtUntil = 0;
   state.mode = 'playing';
+  tactics.distractCharges = 3;
+  tactics.noCharges = 1;
+  tactics.onCall = false;
+  tactics.battery = 100;
+  tactics.lureUntil = 0;
+  tactics.boundaryPenalty = 0;
+  hideGossip();
   resetPlayer();
   for (const rel of relatives) resetRelative(rel);
   caughtBanner.classList.remove('show');
   caughtBanner.textContent = '';
   lossOverlay.hidden = true;
   updateHud();
+  updateTacticsHud();
 }
 
 function pointInConeGeom(rel, x, y) {
@@ -301,6 +373,25 @@ function relativeRects() {
 
 function updateRelative(rel, dt) {
   const now = state.elapsed;
+  if (rel.state === 'lured') {
+    if (now >= tactics.lureUntil) {
+      rel.state = 'patrol';
+    } else {
+      if (!rel.debugHold && now >= rel.stunUntil) {
+        const sx = STAGE_HOTSPOT.x - rel.x;
+        const sy = STAGE_HOTSPOT.y - rel.y;
+        const sd = Math.hypot(sx, sy);
+        if (sd > 6) {
+          rel.angle = Math.atan2(sy, sx);
+          rel.x += (sx / sd) * rel.arch.speed * dt;
+          rel.y += (sy / sd) * rel.arch.speed * dt;
+          resolveCollision(rel, SOLIDS);
+        }
+      }
+      rel.detection = 0;
+      return;
+    }
+  }
   if (!rel.debugHold && now >= rel.stunUntil) {
     if (rel.state === 'chase') {
       const dx = player.x - rel.x;
@@ -404,6 +495,7 @@ function updateHud() {
 function step(dt) {
   if (state.mode !== 'playing') return;
   state.elapsed += dt;
+  updateTactics(dt);
   let ix = 0;
   let iy = 0;
   if (keys.has('arrowleft') || keys.has('a')) ix -= 1;
@@ -617,6 +709,7 @@ window.addEventListener('keydown', (e) => {
   const k = keyName(e);
   keys.add(k);
   if (k === 'm') toggleMute();
+  if (!e.repeat && k === 'e') useDistract();
   if (MOVE_KEYS.has(k) || k === ' ') e.preventDefault();
 });
 window.addEventListener('keyup', (e) => keys.delete(keyName(e)));
@@ -974,6 +1067,54 @@ test('core-07-three-spawned', () => {
   return true;
 });
 
+test('core-08-distract', () => {
+  resetRun();
+  relativesEnabled = true;
+  for (const rel of relatives) {
+    rel.debugHold = false;
+    rel.x = rel.home.x;
+    rel.y = rel.home.y;
+    rel.state = 'patrol';
+    rel.detection = 40;
+  }
+  const before = relatives.map((r) => Math.hypot(STAGE_HOTSPOT.x - r.x, STAGE_HOTSPOT.y - r.y));
+  useDistract();
+  if (tactics.distractCharges !== 2) return 'charges=' + tactics.distractCharges;
+  for (let i = 0; i < 20; i++) step(CONFIG.fixedDt);
+  for (let i = 0; i < relatives.length; i++) {
+    const r = relatives[i];
+    const after = Math.hypot(STAGE_HOTSPOT.x - r.x, STAGE_HOTSPOT.y - r.y);
+    if (!(after < before[i])) return r.name + ' did not approach the stage (' + before[i] + ' -> ' + after + ')';
+  }
+  for (const r of relatives) if (r.detection !== 0) return r.name + ' detection=' + r.detection;
+  if (!/x2/.test(distractHudEl.textContent)) return 'HUD not updated: ' + distractHudEl.textContent;
+  if (!gossipBanner.classList.contains('show')) return 'gossip banner not shown';
+  return true;
+});
+
+test('core-08-no-charge-at-zero', () => {
+  resetRun();
+  relativesEnabled = true;
+  tactics.distractCharges = 0;
+  const before = relatives.map((r) => ({ x: r.x, y: r.y }));
+  const used = useDistract();
+  if (used) return 'useDistract reported success at zero charges';
+  if (tactics.distractCharges !== 0) return 'charges went to ' + tactics.distractCharges;
+  if (relatives.some((r, i) => r.x !== before[i].x || r.y !== before[i].y)) return 'relatives moved with no charge';
+  return true;
+});
+
+test('core-08-chasing-stays', () => {
+  resetRun();
+  relativesEnabled = true;
+  const rel = relatives[0];
+  rel.state = 'chase';
+  rel.detection = 100;
+  useDistract();
+  if (rel.state !== 'chase') return 'chasing relative became ' + rel.state;
+  return true;
+});
+
 window.__bw = {
   CONFIG: CONFIG,
   player: player,
@@ -996,6 +1137,9 @@ window.__bw = {
   pointInConeGeom: pointInConeGeom,
   lineOfSight: lineOfSight,
   conePolygon: conePolygon,
+  tactics: tactics,
+  useDistract: useDistract,
+  STAGE_HOTSPOT: STAGE_HOTSPOT,
   getHearts: () => hearts,
   tests: __tests
 };
