@@ -22,6 +22,9 @@ Built for **LARPATHON 2026** (Turn Your Real Problem Into a Playable Game).
 | You grow more confident with every function | Level-up upgrade screen | Pick a tactic or passive and build your own run |
 | You need real tactics, not just dodging | Eight auto-firing tactics | Chappal boomerang, gossip aura, chai spray, samosa bomb, "NO." boundary, fake call strike, uncle's belt, deflect question |
 | It never ends | Five-minute run with elites at 2:00 and Granny at 4:00 | Survive to the end of the function to win |
+| Elites drop loot | Treasure chests | Open one to level a random tactic, or **evolve** a maxed tactic paired with its maxed passive |
+| You need a rescue sometimes | Chicken / magnet / bomb pickups | Heal, hoover up every gossip gem, or clear the room |
+| One function is never enough | Next Function progression | Keep your build and face a harder function |
 
 Every tactic is a move people actually use: redirect the gossip, offer chai, shove back with a NO., throw food, fake an office call, or turn the question around.
 

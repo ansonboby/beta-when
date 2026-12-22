@@ -169,6 +169,12 @@
   .card .pip { width: 16px; height: 4px; border-radius: 2px; background: #ffffff20; }
   .card .pip.on { background: var(--marigold); box-shadow: 0 0 8px #ffb02088; }
   .card.passive .pip.on { background: var(--teal); box-shadow: 0 0 8px #33d6c088; }
+  #reroll-row { margin-top: 16px; }
+  #reroll-btn { font-size: 12px; letter-spacing: .06em; padding: 9px 22px; background: transparent; color: var(--cream); box-shadow: inset 0 0 0 1px var(--line); }
+  #reroll-btn:hover { color: var(--marigold); box-shadow: inset 0 0 0 1px var(--marigold); transform: none; }
+  #reroll-btn:disabled { opacity: .35; cursor: default; color: var(--cream); box-shadow: inset 0 0 0 1px var(--line); }
+  .wicon.passive { border-color: #33d6c055; }
+  .wicon.evolved { border-color: #ffb020; box-shadow: 0 0 10px #ffb02055; }
   .card .new { position: absolute; bottom: 12px; right: 14px; font-size: 9px; font-weight: 900; letter-spacing: .12em; color: var(--teal); }
 
   /* result */
@@ -226,6 +232,7 @@
     <h2>LEVEL UP!</h2>
     <p class="tagline">Pick a tactic. Press 1, 2 or 3.</p>
     <div id="upgrade-cards"></div>
+    <div id="reroll-row"><button id="reroll-btn" type="button">Re-roll (1)</button></div>
   </div>
 </div>
 
@@ -452,6 +459,8 @@ let projectiles = [];
 let eProjectiles = [];
 let telegraphs = [];
 let orbs = [];
+let pickups = [];
+let rerolls = 1;
 let particles = [];
 let texts = [];
 let effects = [];
@@ -493,6 +502,7 @@ const bossFill = $('boss-fill');
 const bossName = $('boss-name');
 const functionChip = $('function-chip');
 const nextBtn = $('next-btn');
+const rerollBtn = $('reroll-btn');
 const selftestEl = $('selftest-results');
 
 function showOverlay(name) {
@@ -648,6 +658,30 @@ const PASSIVES = {
   magnet: { name: 'Nosy Neighbour', icon: '👂', max: 5, desc: '+30% gossip pickup radius.' },
   xp: { name: 'Good Grades', icon: '📈', max: 5, desc: '+10% XP from gossip.' },
 };
+
+const EVOLUTIONS = {
+  chappal: { passive: 'speed', name: 'Flying Chappal' },
+  gossip: { passive: 'magnet', name: 'Celebrity Gossip' },
+  chai: { passive: 'cooldown', name: 'Boiling Chai' },
+  samosa: { passive: 'damage', name: 'Party Platter' },
+  no: { passive: 'area', name: 'Boundary Wall' },
+  phone: { passive: 'xp', name: 'Conference Call' },
+  belt: { passive: 'maxhp', name: 'Vintage Belt' },
+  question: { passive: 'regen', name: 'Existential Question' },
+};
+
+function tryEvolve() {
+  for (const w of weapons) {
+    const evo = EVOLUTIONS[w.id];
+    if (!evo || w.evolved) continue;
+    if (w.level >= WEAPONS[w.id].max && (passives[evo.passive] || 0) >= PASSIVES[evo.passive].max) {
+      w.evolved = true;
+      w.level = WEAPONS[w.id].max + 1; // one step past max: every fire formula scales with level
+      return evo;
+    }
+  }
+  return null;
+}
 
 function stats() {
   return {
@@ -877,6 +911,14 @@ function killEnemy(e) {
   if (rng() < 0.13 || e.boss) {
     orbs.push({ x: e.x, y: e.y, vx: 0, vy: 0, value: 0, r: 9, t: 0, samosa: true });
   }
+  if (e.boss) {
+    spawnPickup('chest', e.x + 26, e.y);
+    spawnPickup('chicken', e.x - 26, e.y);
+  } else if (e.elite) {
+    if (rng() < 0.7) spawnPickup('chest', e.x, e.y);
+  } else if (rng() < 0.007) {
+    spawnPickup(pick(['chicken', 'magnet', 'bomb']), e.x, e.y);
+  }
   AudioEngine.pop();
 }
 
@@ -951,6 +993,8 @@ function openLevelUp() {
     card.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); chooseUpgrade(i); } });
     upgradeCards.appendChild(card);
   });
+  rerollBtn.textContent = 'Re-roll (' + rerolls + ')';
+  rerollBtn.disabled = rerolls <= 0;
   state.mode = 'levelup';
   showOverlay('levelup');
 }
@@ -981,8 +1025,8 @@ function chooseUpgrade(i) {
 
 // ---------------------------------------------------------------- run lifecycle
 function resetRun() {
-  enemies = []; projectiles = []; eProjectiles = []; telegraphs = []; orbs = []; particles = []; texts = []; effects = [];
-  weapons = []; for (const k of Object.keys(passives)) delete passives[k];
+  enemies = []; projectiles = []; eProjectiles = []; telegraphs = []; orbs = []; pickups = []; particles = []; texts = []; effects = [];
+  weapons = []; rerolls = 1; for (const k of Object.keys(passives)) delete passives[k];
   for (const k of Object.keys(bossSpawned)) delete bossSpawned[k];
   nextEnemyId = 1;
   player.x = WORLD.w / 2; player.y = WORLD.h / 2;
@@ -997,7 +1041,8 @@ function resetRun() {
 }
 
 function resetFunctionState() {
-  enemies = []; projectiles = []; eProjectiles = []; telegraphs = []; orbs = []; particles = []; texts = []; effects = [];
+  enemies = []; projectiles = []; eProjectiles = []; telegraphs = []; orbs = []; pickups = []; particles = []; texts = []; effects = [];
+  rerolls = 1;
   for (const k of Object.keys(bossSpawned)) delete bossSpawned[k];
   player.x = WORLD.w / 2; player.y = WORLD.h / 2;
   player.invulnUntil = -1;
@@ -1155,6 +1200,7 @@ function step(dt) {
   updateEnemyProjectiles(dt);
   updateTelegraphs(dt);
   updateOrbs(dt);
+  updatePickups(dt);
   updateFx(dt);
 
   enemies = enemies.filter((e) => !e.dead);
@@ -1223,6 +1269,64 @@ function hitProjectile(p) {
       }
     }
   }
+}
+
+function spawnPickup(type, x, y) {
+  pickups.push({ type, x, y, r: 15, t: 0 });
+}
+
+function collectPickup(p) {
+  if (p.type === 'chicken') {
+    player.hp = Math.min(player.maxHp, player.hp + 30);
+    addText(player.x, player.y - 30, '+30', '#6ee7b7');
+    burst(player.x, player.y, '#6ee7b7', 8);
+  } else if (p.type === 'magnet') {
+    for (const o of orbs) {
+      if (o.dead) continue;
+      o.dead = true;
+      if (o.samosa) player.hp = Math.min(player.maxHp, player.hp + 20);
+      else gainXp(o.value);
+    }
+    effects.push(ringEffect(player.x, player.y, 320, '#33d6c0', 0.5));
+  } else if (p.type === 'bomb') {
+    effects.push(ringEffect(player.x, player.y, 640, '#ff5c8a', 0.6));
+    state.shake = 14;
+    for (const e of enemies) if (!e.dead && dist(e.x, e.y, player.x, player.y) < 700) damageEnemy(e, 220 + state.elapsed * 2);
+    AudioEngine.bolt();
+  } else if (p.type === 'chest') {
+    player.hp = Math.min(player.maxHp, player.hp + 15);
+    const evo = tryEvolve();
+    if (evo) {
+      pushToast('EVOLVED: ' + evo.name);
+      burst(player.x, player.y, '#ffb020', 22);
+      AudioEngine.win();
+    } else {
+      const opts = [];
+      for (const w of weapons) if (w.level < WEAPONS[w.id].max) opts.push({ kind: 'weapon', w });
+      for (const id of Object.keys(passives)) if (passives[id] < PASSIVES[id].max) opts.push({ kind: 'passive', id });
+      if (opts.length) {
+        const o = pick(opts);
+        if (o.kind === 'weapon') { o.w.level++; pushToast('Chest: ' + WEAPONS[o.w.id].name + ' +1'); }
+        else { passives[o.id]++; pushToast('Chest: ' + PASSIVES[o.id].name + ' +1'); }
+      } else {
+        gainXp(50);
+        pushToast('Chest: +50 gossip');
+      }
+      AudioEngine.choose();
+    }
+    renderWeaponIcons();
+  }
+}
+
+function updatePickups(dt) {
+  for (const p of pickups) {
+    p.t += dt;
+    if (dist(p.x, p.y, player.x, player.y) < p.r + player.r + 8) {
+      p.dead = true;
+      collectPickup(p);
+    }
+  }
+  pickups = pickups.filter((p) => !p.dead);
 }
 
 function updateOrbs(dt) {
@@ -1325,6 +1429,9 @@ function toggleMute() {
 $('play-btn').addEventListener('click', startGame);
 $('retry-btn').addEventListener('click', startGame);
 nextBtn.addEventListener('click', nextFunction);
+rerollBtn.addEventListener('click', () => {
+  if (rerolls > 0 && state.mode === 'levelup') { rerolls--; openLevelUp(); }
+});
 $('resume-btn').addEventListener('click', togglePause);
 $('pause-btn').addEventListener('click', togglePause);
 muteBtn.addEventListener('click', toggleMute);
@@ -1334,8 +1441,15 @@ function renderWeaponIcons() {
   weaponIcons.textContent = '';
   for (const w of weapons) {
     const el = document.createElement('span');
-    el.className = 'wicon';
-    el.innerHTML = WEAPONS[w.id].icon + '<span class="lv">' + w.level + '</span>';
+    el.className = 'wicon' + (w.evolved ? ' evolved' : '');
+    el.innerHTML = WEAPONS[w.id].icon + '<span class="lv">' + (w.evolved ? '★' : w.level) + '</span>';
+    weaponIcons.appendChild(el);
+  }
+  for (const id of Object.keys(passives)) {
+    if (!passives[id]) continue;
+    const el = document.createElement('span');
+    el.className = 'wicon passive';
+    el.innerHTML = PASSIVES[id].icon + '<span class="lv">' + passives[id] + '</span>';
     weaponIcons.appendChild(el);
   }
 }
@@ -1822,6 +1936,47 @@ function drawProjectiles(g) {
   }
 }
 
+function drawPickups(g) {
+  const glow = { chest: '#ffb020', chicken: '#6ee7b7', magnet: '#33d6c0', bomb: '#ff5c8a' };
+  for (const p of pickups) {
+    const pulse = 1 + Math.sin(p.t * 5) * 0.12;
+    g.fillStyle = (glow[p.type] || '#ffffff') + '38';
+    g.beginPath(); g.arc(p.x, p.y, 27 * pulse, 0, TAU); g.fill();
+    g.strokeStyle = (glow[p.type] || '#ffffff') + '88'; g.lineWidth = 1.5;
+    g.beginPath(); g.arc(p.x, p.y, 27 * pulse, 0, TAU); g.stroke();
+    g.fillStyle = '#00000055';
+    g.beginPath(); g.ellipse(p.x, p.y + 17, 14, 5, 0, 0, TAU); g.fill();
+    drawPickupIcon(g, p, p.x, p.y + Math.sin(p.t * 3) * 2);
+  }
+}
+
+function drawPickupIcon(g, p, x, y) {
+  if (p.type === 'chest') {
+    g.fillStyle = '#7c2d12'; g.beginPath(); g.roundRect(x - 16, y - 9, 32, 21, 4); g.fill();
+    g.fillStyle = '#ffb020'; g.beginPath(); g.roundRect(x - 16, y - 13, 32, 10, 4); g.fill();
+    g.fillStyle = '#ffd166'; g.beginPath(); g.roundRect(x - 4, y - 6, 8, 11, 2); g.fill();
+    g.fillStyle = '#2a0f1e'; g.beginPath(); g.arc(x, y, 2, 0, TAU); g.fill();
+    g.fillStyle = '#ffffff55'; g.beginPath(); g.roundRect(x - 12, y + 4, 8, 3, 1.5); g.fill();
+  } else if (p.type === 'chicken') {
+    g.fillStyle = '#b45309'; g.beginPath(); g.ellipse(x + 3, y + 1, 11, 8, -0.5, 0, TAU); g.fill();
+    g.fillStyle = '#d97706'; g.beginPath(); g.ellipse(x + 1, y - 1, 7, 5, -0.5, 0, TAU); g.fill();
+    g.fillStyle = '#f5e6d3'; g.beginPath(); g.roundRect(x - 17, y + 7, 12, 4, 2); g.fill();
+    g.beginPath(); g.arc(x - 17, y + 9, 3, 0, TAU); g.fill();
+  } else if (p.type === 'magnet') {
+    g.strokeStyle = '#ef4444'; g.lineWidth = 7; g.lineCap = 'butt';
+    g.beginPath(); g.arc(x, y, 11, Math.PI, 0); g.stroke();
+    g.beginPath(); g.moveTo(x - 11, y); g.lineTo(x - 11, y + 10); g.moveTo(x + 11, y); g.lineTo(x + 11, y + 10); g.stroke();
+    g.strokeStyle = '#e5e7eb'; g.lineWidth = 7;
+    g.beginPath(); g.moveTo(x - 11, y + 7); g.lineTo(x - 11, y + 11); g.moveTo(x + 11, y + 7); g.lineTo(x + 11, y + 11); g.stroke();
+  } else if (p.type === 'bomb') {
+    g.fillStyle = '#1f2937'; g.beginPath(); g.arc(x, y + 2, 12, 0, TAU); g.fill();
+    g.strokeStyle = '#a16207'; g.lineWidth = 3;
+    g.beginPath(); g.moveTo(x + 4, y - 9); g.quadraticCurveTo(x + 12, y - 18, x + 8, y - 22); g.stroke();
+    g.fillStyle = '#ffb020'; g.beginPath(); g.arc(x + 8, y - 23, 3.5, 0, TAU); g.fill();
+    g.fillStyle = '#ffffff55'; g.beginPath(); g.arc(x - 4, y - 2, 3.5, 0, TAU); g.fill();
+  }
+}
+
 function drawOrbs(g) {
   for (const o of orbs) {
     const pulse = 1 + Math.sin(o.t * 8) * 0.15;
@@ -1931,6 +2086,7 @@ function render(dt) {
   ctx.translate(-camera.x + shakeX, -camera.y + shakeY);
   drawBackground(ctx);
   drawOrbs(ctx);
+  drawPickups(ctx);
   drawEnemies(ctx);
   if (state.mode === 'title') drawTitleAmbient(ctx, dt);
   else drawPlayer(ctx);
@@ -2191,6 +2347,45 @@ test('nri cousin throws a question', () => {
   if (!eProjectiles.length) return 'no projectile';
 });
 
+test('treasure chest levels an owned tactic', () => {
+  resetRun(); state.mode = 'playing';
+  weapons = [{ id: 'chappal', level: 1, timer: 1 }];
+  collectPickup({ type: 'chest' });
+  if (weapons[0].level <= 1) return 'chest did not upgrade';
+});
+
+test('evolution fires when weapon and passive are maxed', () => {
+  resetRun();
+  weapons = [{ id: 'chappal', level: 5, timer: 1 }];
+  passives.speed = 5;
+  const evo = tryEvolve();
+  if (!evo) return 'no evolution';
+  if (weapons[0].level !== 6 || !weapons[0].evolved) return 'not evolved';
+});
+
+test('chicken heals', () => {
+  resetRun(); state.mode = 'playing';
+  player.hp = 40;
+  collectPickup({ type: 'chicken' });
+  if (player.hp <= 40) return 'no heal';
+});
+
+test('magnet collects every gossip gem', () => {
+  resetRun(); state.mode = 'playing';
+  orbs = [{ x: player.x + 500, y: player.y, vx: 0, vy: 0, value: 6, r: 7, t: 0 }];
+  const before = player.level * 1000 + player.xp;
+  collectPickup({ type: 'magnet' });
+  if (player.level * 1000 + player.xp <= before) return 'no xp from magnet';
+});
+
+test('bomb damages relatives around you', () => {
+  resetRun(); state.mode = 'playing';
+  const e = spawnEnemy('uncle', player.x + 100, player.y);
+  const hp = e.hp;
+  collectPickup({ type: 'bomb' });
+  if (e.hp >= hp) return 'bomb did nothing';
+});
+
 function runSelftests() {
   const results = [];
   let passed = 0, failed = 0;
@@ -2223,6 +2418,9 @@ window.__bw = {
   step, startGame, resetRun, resetToTitle, openLevelUp, chooseUpgrade, upgradePool,
   get levelChoices() { return levelChoices; },
   spawnEnemy, damageEnemy, gainXp, hurtPlayer, togglePause, stats, updateOrbs,
+  spawnPickup, collectPickup, updatePickups, tryEvolve, EVOLUTIONS,
+  get pickups() { return pickups; }, set pickups(v) { pickups = v; },
+  get rerolls() { return rerolls; }, set rerolls(v) { rerolls = v; },
   checkBosses, bossAi, updateEnemyProjectiles, updateTelegraphs, nextFunction, resolveObstacles, OBSTACLES, FUNCTION_NAMES,
   get functionTier() { return functionTier; },
   get eProjectiles() { return eProjectiles; }, set eProjectiles(v) { eProjectiles = v; },
