@@ -27,11 +27,32 @@
   #title-overlay ul { margin: 0; padding-left: 1.2em; text-align: left; max-width: 46em; line-height: 1.5; }
   #best-score { color: var(--cream); opacity: 0.85; }
   #play-btn { font-size: clamp(16px, 3vmin, 30px); padding: 0.7em 2em; }
+  #beta-meter { position: relative; width: clamp(90px, 16vmin, 200px); height: 1.7em; border-radius: 999px;
+    background: rgba(0,0,0,0.45); border: 2px solid var(--marigold); overflow: hidden; }
+  #beta-meter .fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0%;
+    background: linear-gradient(90deg, var(--marigold), var(--pink)); }
+  #beta-meter .label { position: relative; display: block; text-align: center; font-weight: 800;
+    line-height: 1.7em; color: #fff; text-shadow: 0 1px 3px #000; }
+  #hearts { color: var(--pink); letter-spacing: 0.12em; font-size: 1.3em; }
+  #caught-banner { position: fixed; top: 16vh; left: 50%; transform: translate(-50%, -10px); opacity: 0;
+    pointer-events: none; background: var(--pink); color: #24000f; font-weight: 800; padding: 0.5em 1.2em;
+    border-radius: 999px; font-size: clamp(14px, 2.6vmin, 26px); transition: opacity 0.15s ease, transform 0.15s ease; }
+  #caught-banner.show { opacity: 1; transform: translate(-50%, 0); }
+  #loss-overlay { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 2vmin; text-align: center; background: rgba(20,8,18,0.86);
+    font-size: clamp(14px, 2.2vmin, 22px); }
+  #loss-overlay[hidden] { display: none; }
+  #loss-overlay h2 { margin: 0; color: var(--pink); font-size: clamp(26px, 6vmin, 60px); }
 </style>
 </head>
 <body>
 <div id="stage"><canvas id="game-canvas"></canvas></div>
-<div id="hud"><span id="function-label">Function 1</span><button id="mute-btn" type="button">Sound: on</button></div>
+<div id="hud">
+  <span id="function-label">Function 1</span>
+  <div id="beta-meter" aria-label="BETA detection"><div class="fill"></div><span class="label">BETA!</span></div>
+  <span id="hearts" aria-label="hearts remaining">♥♥♥</span>
+  <button id="mute-btn" type="button">Sound: on</button>
+</div>
 <div id="title-overlay">
   <h1>BETA, WHEN?</h1>
   <p class="tagline">Survive the family function.</p>
@@ -44,6 +65,12 @@
   </ul>
   <button id="play-btn" type="button">Play</button>
   <span id="best-score">Best: 0</span>
+</div>
+<div id="caught-banner" aria-live="polite"></div>
+<div id="loss-overlay" hidden>
+  <h2>Cornered!</h2>
+  <p id="loss-reason">The relatives got you.</p>
+  <button id="retry-btn" type="button">RETRY</button>
 </div>
 <script>
 <!-- GAME_SCRIPT_START -->
@@ -65,6 +92,13 @@ const titleOverlay = document.getElementById('title-overlay');
 const playBtn = document.getElementById('play-btn');
 const bestScoreEl = document.getElementById('best-score');
 const hud = document.getElementById('hud');
+const betaMeterEl = document.getElementById('beta-meter');
+const betaFillEl = betaMeterEl.querySelector('.fill');
+const heartsEl = document.getElementById('hearts');
+const caughtBanner = document.getElementById('caught-banner');
+const lossOverlay = document.getElementById('loss-overlay');
+const lossReason = document.getElementById('loss-reason');
+const retryBtn = document.getElementById('retry-btn');
 
 const state = { mode: 'title', functionNo: 1, elapsed: 0 };
 
@@ -78,6 +112,44 @@ const SOLIDS = [
   { x: 950, y: 660, w: 260, h: 120, label: 'DINING', color: '#4a3a6b' },
   { x: 1420, y: 660, w: 100, h: 100, label: 'PLANT', color: '#2f5d3a' },
   { x: 420, y: 300, w: 64, h: 64, label: 'AUNTY', color: '#8a2f4f' }
+];
+
+// ---- Relatives & stealth ----
+
+const QUESTIONS = {
+  aunty: ['Beta, when?', 'Salary?', "Sharma's son earns 40 LPA."]
+};
+
+const RELATIVE_ARCHETYPES = {
+  aunty: {
+    name: 'Aunty', coneRange: 260, fovDeg: 70, speed: 70, chaseSpeed: 84, r: 20,
+    color: 'rgba(255,92,138,0.20)', edge: '#ff5c8a', questions: QUESTIONS.aunty
+  }
+};
+
+const DETECT_RISE = 55;
+const DETECT_DECAY = 30;
+const CATCH_INVULN = 1.5;
+
+let hearts = 3;
+let relativesEnabled = false;
+state.invulnerableUntil = 0;
+state.caughtUntil = 0;
+
+function makeRelative(key, x, y, waypoints) {
+  const arch = RELATIVE_ARCHETYPES[key];
+  return {
+    key: key, arch: arch, name: arch.name, r: arch.r,
+    x: x, y: y, angle: 0,
+    home: { x: x, y: y, waypoints: waypoints.map((p) => ({ x: p.x, y: p.y })) },
+    waypoints: waypoints.map((p) => ({ x: p.x, y: p.y })),
+    wpIndex: 0, state: 'patrol', detection: 0, stunUntil: 0, blindUntil: 0,
+    chaseCooldown: 0, question: arch.questions[0], qCount: 0, debugHold: false
+  };
+}
+
+const relatives = [
+  makeRelative('aunty', 300, 190, [{ x: 300, y: 190 }, { x: 540, y: 190 }, { x: 540, y: 110 }, { x: 320, y: 110 }])
 ];
 
 const keys = new Set();
@@ -120,6 +192,152 @@ function resolveCollision(c, rects) {
   c.y = Math.max(c.r, Math.min(CONFIG.hall.h - c.r, c.y));
 }
 
+function resetRelative(rel) {
+  rel.x = rel.home.x;
+  rel.y = rel.home.y;
+  rel.waypoints = rel.home.waypoints.map((p) => ({ x: p.x, y: p.y }));
+  rel.wpIndex = 0;
+  rel.state = 'patrol';
+  rel.detection = 0;
+  rel.stunUntil = 0;
+  rel.blindUntil = 0;
+  rel.chaseCooldown = 0;
+  rel.debugHold = false;
+  rel.qCount = 0;
+  rel.question = rel.arch.questions[0];
+  rel.angle = Math.atan2(rel.waypoints[0].y - rel.y, rel.waypoints[0].x - rel.x);
+}
+
+function resetRun() {
+  hearts = 3;
+  state.elapsed = 0;
+  state.invulnerableUntil = 0;
+  state.caughtUntil = 0;
+  state.mode = 'playing';
+  resetPlayer();
+  for (const rel of relatives) resetRelative(rel);
+  caughtBanner.classList.remove('show');
+  caughtBanner.textContent = '';
+  lossOverlay.hidden = true;
+  updateHud();
+}
+
+function pointInConeGeom(rel, x, y) {
+  const dx = x - rel.x;
+  const dy = y - rel.y;
+  const d = Math.hypot(dx, dy);
+  if (d === 0 || d > rel.arch.coneRange) return false;
+  let da = Math.atan2(dy, dx) - rel.angle;
+  da = Math.atan2(Math.sin(da), Math.cos(da));
+  return Math.abs(da) <= (rel.arch.fovDeg * Math.PI / 180) / 2;
+}
+
+function relativeRects() {
+  return relatives.map((rel) => ({ x: rel.x - rel.r, y: rel.y - rel.r, w: rel.r * 2, h: rel.r * 2 }));
+}
+
+function updateRelative(rel, dt) {
+  const now = state.elapsed;
+  if (!rel.debugHold && now >= rel.stunUntil) {
+    if (rel.state === 'chase') {
+      const dx = player.x - rel.x;
+      const dy = player.y - rel.y;
+      const d = Math.hypot(dx, dy) || 1;
+      rel.angle = Math.atan2(dy, dx);
+      rel.x += (dx / d) * rel.arch.chaseSpeed * dt;
+      rel.y += (dy / d) * rel.arch.chaseSpeed * dt;
+      resolveCollision(rel, SOLIDS);
+    } else {
+      const wp = rel.waypoints[rel.wpIndex];
+      const dx = wp.x - rel.x;
+      const dy = wp.y - rel.y;
+      const d = Math.hypot(dx, dy);
+      if (d < 6) {
+        rel.wpIndex = (rel.wpIndex + 1) % rel.waypoints.length;
+      } else {
+        rel.angle = Math.atan2(dy, dx);
+        rel.x += (dx / d) * rel.arch.speed * dt;
+        rel.y += (dy / d) * rel.arch.speed * dt;
+        resolveCollision(rel, SOLIDS);
+      }
+    }
+  }
+  const canSee = now >= rel.blindUntil && now >= state.invulnerableUntil;
+  const inCone = pointInConeGeom(rel, player.x, player.y);
+  if (rel.state !== 'chase') {
+    if (canSee && inCone) {
+      rel.detection = Math.min(100, rel.detection + DETECT_RISE * dt);
+      if (rel.detection >= 100) {
+        rel.state = 'chase';
+        rel.question = rel.arch.questions[rel.qCount % rel.arch.questions.length];
+        rel.qCount++;
+        rel.chaseCooldown = 0;
+      }
+    } else {
+      rel.detection = Math.max(0, rel.detection - DETECT_DECAY * dt);
+    }
+  } else {
+    rel.detection = 100;
+    if (!inCone) rel.chaseCooldown += dt; else rel.chaseCooldown = 0;
+    if (rel.chaseCooldown > 3) {
+      rel.state = 'patrol';
+      rel.detection = 0;
+      rel.chaseCooldown = 0;
+    }
+  }
+}
+
+function respawnPlayer() {
+  resetPlayer();
+  for (const rel of relatives) {
+    rel.detection = 0;
+    rel.chaseCooldown = 0;
+    if (rel.state === 'chase') rel.state = 'patrol';
+    if (pointInConeGeom(rel, SPAWN.x, SPAWN.y)) {
+      rel.angle = Math.atan2(rel.y - SPAWN.y, rel.x - SPAWN.x);
+      rel.blindUntil = state.elapsed + 1.2;
+    }
+  }
+}
+
+function showCaught(rel) {
+  caughtBanner.textContent = 'CAUGHT! ' + rel.name + ': "' + rel.question + '"';
+  caughtBanner.classList.add('show');
+  state.caughtUntil = state.elapsed + 1.2;
+}
+
+function showLoss(rel) {
+  lossReason.textContent = rel.name + ' cornered you: "' + rel.question + '"';
+  lossOverlay.hidden = false;
+}
+
+function doCatch(rel) {
+  hearts = Math.max(0, hearts - 1);
+  state.invulnerableUntil = state.elapsed + CATCH_INVULN;
+  showCaught(rel);
+  respawnPlayer();
+  if (hearts <= 0) showLoss(rel);
+  updateHud();
+}
+
+function checkCatches() {
+  for (const rel of relatives) {
+    if (state.elapsed < state.invulnerableUntil) break;
+    if (rel.state !== 'chase') continue;
+    const dx = player.x - rel.x;
+    const dy = player.y - rel.y;
+    const reach = rel.r + player.r + 2;
+    if (dx * dx + dy * dy <= reach * reach) doCatch(rel);
+  }
+}
+
+function updateHud() {
+  let maxDet = 0;
+  for (const rel of relatives) maxDet = Math.max(maxDet, rel.detection);
+  betaFillEl.style.width = maxDet.toFixed(1) + '%';
+  heartsEl.textContent = '♥'.repeat(hearts) + '♡'.repeat(Math.max(0, 3 - hearts));
+}
+
 function step(dt) {
   if (state.mode !== 'playing') return;
   state.elapsed += dt;
@@ -151,6 +369,16 @@ function step(dt) {
   player.x += player.vx * dt;
   player.y += player.vy * dt;
   resolveCollision(player, SOLIDS);
+  if (relativesEnabled) {
+    resolveCollision(player, relativeRects());
+    for (const rel of relatives) updateRelative(rel, dt);
+    checkCatches();
+    if (state.caughtUntil && state.elapsed > state.caughtUntil) {
+      caughtBanner.classList.remove('show');
+      state.caughtUntil = 0;
+    }
+    updateHud();
+  }
 }
 
 function drawSolid(r) {
@@ -164,6 +392,65 @@ function drawSolid(r) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(r.label, r.x + r.w / 2, r.y + r.h / 2);
+}
+
+function drawCone(rel) {
+  const half = (rel.arch.fovDeg * Math.PI / 180) / 2;
+  ctx.beginPath();
+  ctx.moveTo(rel.x, rel.y);
+  ctx.arc(rel.x, rel.y, rel.arch.coneRange, rel.angle - half, rel.angle + half);
+  ctx.closePath();
+  ctx.fillStyle = rel.arch.color;
+  ctx.fill();
+  ctx.strokeStyle = rel.arch.edge;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+}
+
+function drawBubble(rel) {
+  const text = rel.question;
+  ctx.font = '700 18px "Trebuchet MS", sans-serif';
+  const tw = ctx.measureText(text).width;
+  const bw = tw + 24;
+  const bh = 34;
+  const bx = rel.x - bw / 2;
+  const by = Math.max(6, rel.y - rel.r - bh - 12);
+  ctx.fillStyle = '#fff5e6';
+  ctx.strokeStyle = '#ff5c8a';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.rect(bx, by, bw, bh);
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(rel.x - 6, by + bh);
+  ctx.lineTo(rel.x, by + bh + 12);
+  ctx.lineTo(rel.x + 6, by + bh);
+  ctx.closePath();
+  ctx.fillStyle = '#fff5e6';
+  ctx.fill();
+  ctx.fillStyle = '#2a0f24';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, rel.x, by + bh / 2);
+}
+
+function drawRelative(rel) {
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.4)';
+  ctx.shadowBlur = 10;
+  ctx.shadowOffsetY = 4;
+  ctx.fillStyle = rel.arch.edge;
+  ctx.beginPath();
+  ctx.arc(rel.x, rel.y, rel.r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  ctx.fillStyle = '#2a0f24';
+  ctx.font = '700 15px "Trebuchet MS", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(rel.name, rel.x, rel.y);
+  if (rel.state === 'chase') drawBubble(rel);
 }
 
 function draw() {
@@ -195,6 +482,9 @@ function draw() {
   }
 
   for (const r of SOLIDS) drawSolid(r);
+
+  for (const rel of relatives) drawCone(rel);
+  for (const rel of relatives) drawRelative(rel);
 
   ctx.save();
   ctx.shadowColor = 'rgba(0,0,0,0.45)';
@@ -237,7 +527,8 @@ function startLoop() {
 
 function startGame() {
   titleOverlay.style.display = 'none';
-  state.mode = 'playing';
+  resetRun();
+  relativesEnabled = true;
   startLoop();
 }
 
@@ -298,6 +589,7 @@ canvas.addEventListener('touchstart', (e) => e.preventDefault(), { passive: fals
 canvas.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
 
 playBtn.addEventListener('click', startGame);
+retryBtn.addEventListener('click', () => { resetRun(); relativesEnabled = true; startLoop(); });
 
 const muteBtn = document.getElementById('mute-btn');
 
@@ -472,6 +764,105 @@ test('core-03-rules', () => {
   return true;
 });
 
+function isolateRelative(rel) {
+  for (const r of relatives) {
+    r.debugHold = true;
+    r.detection = 0;
+    r.state = 'patrol';
+    r.chaseCooldown = 0;
+    r.blindUntil = 0;
+    if (r !== rel) { r.x = 40; r.y = 40; r.angle = 0; }
+  }
+}
+
+test('core-05-detect-chase', () => {
+  resetRun();
+  relativesEnabled = true;
+  const rel = relatives[0];
+  isolateRelative(rel);
+  rel.x = 400; rel.y = 400; rel.angle = 0;
+  rel.detection = 0; rel.state = 'patrol';
+  player.x = 560; player.y = 400;
+  for (let i = 0; i < 200 && rel.state !== 'chase'; i++) step(CONFIG.fixedDt);
+  if (rel.detection <= 0) return 'detection did not rise';
+  if (rel.state !== 'chase') return 'state stayed ' + rel.state;
+  return true;
+});
+
+test('core-06-catch-heart', () => {
+  resetRun();
+  relativesEnabled = true;
+  const rel = relatives[0];
+  isolateRelative(rel);
+  rel.state = 'chase';
+  rel.x = player.x + rel.r + player.r - 2;
+  rel.y = player.y;
+  const h0 = hearts;
+  step(CONFIG.fixedDt);
+  if (hearts !== h0 - 1) return 'hearts=' + hearts + ' expected ' + (h0 - 1);
+  if (player.x !== SPAWN.x || player.y !== SPAWN.y) return 'player not respawned';
+  if (!(state.invulnerableUntil > state.elapsed)) return 'no invulnerability';
+  return true;
+});
+
+test('core-06-one-heart-per-contact', () => {
+  resetRun();
+  relativesEnabled = true;
+  const pair = relatives.slice(0, 2);
+  let extra = null;
+  if (pair.length < 2) {
+    extra = makeRelative('aunty', player.x, player.y, [{ x: player.x, y: player.y }]);
+    relatives.push(extra);
+    pair.push(extra);
+  }
+  for (const rel of pair) {
+    rel.state = 'chase';
+    rel.debugHold = true;
+    rel.x = player.x + rel.r + player.r - 2;
+    rel.y = player.y;
+  }
+  const h0 = hearts;
+  step(CONFIG.fixedDt);
+  const lost = h0 - hearts;
+  if (extra) relatives.pop();
+  if (lost !== 1) return 'lost ' + lost + ' hearts from overlapping contacts';
+  return true;
+});
+
+test('core-06-third-catch-loss', () => {
+  resetRun();
+  relativesEnabled = true;
+  const rel = relatives[0];
+  isolateRelative(rel);
+  for (let i = 0; i < 3; i++) {
+    state.invulnerableUntil = 0;
+    rel.state = 'chase';
+    rel.x = player.x + rel.r + player.r - 2;
+    rel.y = player.y;
+    step(CONFIG.fixedDt);
+  }
+  if (hearts !== 0) return 'hearts=' + hearts;
+  if (lossOverlay.hidden) return 'loss overlay not shown';
+  return true;
+});
+
+test('core-06-respawn-safe', () => {
+  resetRun();
+  relativesEnabled = true;
+  const rel = relatives[0];
+  isolateRelative(rel);
+  rel.x = SPAWN.x + 120; rel.y = SPAWN.y; rel.angle = Math.PI;
+  rel.detection = 100; rel.state = 'chase';
+  respawnPlayer();
+  for (const s of SOLIDS) {
+    if (SPAWN.x > s.x && SPAWN.x < s.x + s.w && SPAWN.y > s.y && SPAWN.y < s.y + s.h) return 'spawn inside ' + s.label;
+  }
+  for (const r of relatives) {
+    if (pointInConeGeom(r, SPAWN.x, SPAWN.y)) return 'spawn in cone of ' + r.name;
+  }
+  return true;
+});
+
 window.__bw = {
   CONFIG: CONFIG,
   player: player,
@@ -486,6 +877,13 @@ window.__bw = {
   draw: draw,
   resetPlayer: resetPlayer,
   startGame: startGame,
+  relatives: relatives,
+  RELATIVE_ARCHETYPES: RELATIVE_ARCHETYPES,
+  QUESTIONS: QUESTIONS,
+  resetRun: resetRun,
+  respawnPlayer: respawnPlayer,
+  pointInConeGeom: pointInConeGeom,
+  getHearts: () => hearts,
   tests: __tests
 };
 
