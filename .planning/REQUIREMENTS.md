@@ -13,10 +13,10 @@
 
 ### Relatives & stealth
 
-- [ ] **CORE-04**: Hall contains patrolling relatives with visible vision cones; cones are blocked by solid cover (line-of-sight check).
-- [ ] **CORE-05**: Standing in a cone fills a BETA! detection meter; at full, the spotting relative chases the player with a question bubble.
-- [ ] **CORE-06**: Contact with a chasing relative costs one of three hearts, shows a "CAUGHT!" flash naming the relative + question, and respawns the player; losing all three ends the run with a loss screen and instant retry.
-- [ ] **CORE-07**: Three relative archetypes have distinct tells: Aunty (medium cone/speed), Uncle (long wide cone/slow), Cousin (short narrow cone/fast).
+- [x] **CORE-04**: Hall contains patrolling relatives with visible vision cones; cones are blocked by solid cover (line-of-sight check).
+- [x] **CORE-05**: Standing in a cone fills a BETA! detection meter; at full, the spotting relative chases the player with a question bubble.
+- [x] **CORE-06**: Contact with a chasing relative costs one of three hearts, shows a "CAUGHT!" flash naming the relative + question, and respawns the player; losing all three ends the run with a loss screen and instant retry.
+- [x] **CORE-07**: Three relative archetypes have distinct tells: Aunty (medium cone/speed), Uncle (long wide cone/slow), Cousin (short narrow cone/fast).
 
 ### Tactics
 
@@ -58,7 +58,8 @@
 | Requirement | Phase | Status |
 |-------------|-------|--------|
 | CORE-01..03 | Phase 1 | Complete (01-01) |
-| CORE-04..15 | Phase 1 | Pending |
+| CORE-04..07 | Phase 1 | Complete (01-02) |
+| CORE-08..15 | Phase 1 | Pending |
 | SHIP-01..04 | Phase 2 | Pending |
 
 **Coverage:**
