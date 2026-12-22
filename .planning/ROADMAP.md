@@ -31,7 +31,7 @@ Plans:
 - [x] 01-02-PLAN.md — Relatives: three archetypes, vision cones + LOS, BETA! detection, chase, hearts, respawn, loss
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 01-03-PLAN.md — Tactics: DISTRACT, FAKE CALL with battery/ringtone, "NO." boundary, touch buttons
+- [x] 01-03-PLAN.md — Tactics: DISTRACT, FAKE CALL with battery/ringtone, "NO." boundary, touch buttons
 
 **Wave 4** *(blocked on Wave 3 completion)*
 - [ ] 01-04-PLAN.md — Loop completion: samosas + exit gate, score breakdown, 8 functions, best score, result screens, juice

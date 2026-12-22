@@ -4,16 +4,16 @@ milestone: v1.0
 current_phase: 01
 current_phase_name: The Function
 status: executing
-stopped_at: Completed 01-02-PLAN.md
-last_updated: "2026-12-22T09:00:00Z"
+stopped_at: Completed 01-03-PLAN.md
+last_updated: "2026-12-22T13:40:00+05:30"
 last_activity: 2026-12-22
-last_activity_desc: Completed plan 01-02 (relatives & stealth)
-state_head: 3117a48
+last_activity_desc: Completed plan 01-03 (tactics)
+state_head: 986407e
 progress:
   total_phases: 2
   completed_phases: 0
   total_plans: 4
-  completed_plans: 2
+  completed_plans: 3
 ---
 
 # Project State
@@ -28,15 +28,15 @@ See: .planning/PROJECT.md (updated 2026-12-22)
 ## Current Position
 
 Phase: 01 (The Function) — EXECUTING
-Plan: 3 of 4 (01-01, 01-02 complete)
+Plan: 4 of 4 (01-01, 01-02, 01-03 complete)
 Status: Executing Phase 01
-Last activity: 2026-12-22 — Completed plan 01-02 (relatives & stealth)
+Last activity: 2026-12-22 — Completed plan 01-03 (tactics)
 
-Progress: [████░░░░] 50%
+Progress: [███████░] 75%
 
 ## Handoff (main agent — read first)
 
-- **Phase 1 in progress.** 01-01 and 01-02 are complete: `index.html` has the shell plus three relative archetypes with ray-clipped vision cones, line-of-sight cover, a BETA! detection meter, chase + question bubbles, three-heart catches with respawn/invulnerability and a loss overlay with retry (15-case `?selftest=1` harness). Next up: 01-03 (tactics: DISTRACT, FAKE CALL, "NO.").
+- **Phase 1 in progress.** 01-01, 01-02 and 01-03 are complete: `index.html` has the shell, three relative archetypes with ray-clipped vision cones and line-of-sight cover, the BETA! meter/chase/hearts/loss loop, and the three tactics (DISTRACT lure, FAKE CALL battery/ringtone, NO. shove + penalty) with a touch bar (26-case `?selftest=1` harness). Next up: 01-04 (samosas, exit gate, scoring, functions, persistence).
 - Read first: `PROJECT.md`, `REQUIREMENTS.md`, `ROADMAP.md`, `phases/01-the-function/01-CONTEXT.md`, then plans `phases/01-the-function/01-01..01-04-PLAN.md` (execution order = wave order) and `01-01-SUMMARY.md`.
 - Phase 1 is locked to `CORE-01..CORE-15`: one self-contained `index.html` (Canvas 2D, DOM overlays, WebAudio, localStorage; no build step, no dependencies, no network calls, no AI), verified in a real browser at 390×844 and 1920×1080.
 - Then Phase 2 (`SHIP-01..SHIP-04`): GitHub Pages/Vercel deploy, visual QA screenshots, 90-second demo video, README mechanics table + Devpost two sentences.
@@ -47,19 +47,19 @@ Progress: [████░░░░] 50%
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 2
-- Average duration: 15min
-- Total execution time: 0.48 hours
+- Total plans completed: 3
+- Average duration: 16min
+- Total execution time: 0.78 hours
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
-| 01 | 2 | 29min | 15min |
+| 01 | 3 | 47min | 16min |
 
 **Recent Trend:**
-- Last 5 plans: 01-01 (9min), 01-02 (20min)
-- Trend: slower (larger stealth plan)
+- Last 5 plans: 01-01 (9min), 01-02 (20min), 01-03 (18min)
+- Trend: steady (tactics plan in line with stealth plan)
 
 *Updated after each plan completion*
 
@@ -76,10 +76,11 @@ Progress: [████░░░░] 50%
 - Storage access wrapped in try/catch with an in-memory fallback (private mode safe); pointer steering shares one path for mouse and touch via pointerType.
 - Self-test harness: `?selftest=1` runs named `core-NN-*` cases; the inline script is wrapped in GAME_SCRIPT_START/END markers for `node --check`.
 - Stealth: detection needs the geometric cone AND `lineOfSight()`; the drawn cone is ray-clipped at solids so cover is visible. One heart per contact (invulnerability set inside `doCatch`). Respawn keeps the fixed spawn and blinds a covering relative.
+- Tactics: lure target is a stage hotspot in front of the STAGE solid (not its centre); at zero battery the held call is forced off and locked until battery > 20; NO. shove resolves before the stun so pushed relatives cannot re-detect in the same frame.
 
 ### Pending Todos
 
-- Execute plans 01-03, 01-04 (tactics → loop completion).
+- Execute plan 01-04 (loop completion: samosas, exit gate, scoring, functions).
 - Then Phase 2: deploy, QA, demo video, Devpost copy.
 
 ### Blockers/Concerns
@@ -89,5 +90,5 @@ Progress: [████░░░░] 50%
 ## Session Continuity
 
 Last session: 2026-12-22 IST
-Stopped at: Completed 01-02-PLAN.md
+Stopped at: Completed 01-03-PLAN.md
 Resume file: None
