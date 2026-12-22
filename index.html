@@ -48,6 +48,14 @@
     border: 3px solid var(--marigold); border-radius: 999px; font-size: clamp(13px, 2.2vmin, 22px);
     transition: opacity 0.15s ease, transform 0.15s ease; }
   #gossip-banner.show { opacity: 1; transform: translate(-50%, 0); }
+  #battery-meter { position: relative; width: clamp(70px, 12vmin, 150px); height: 1.7em; border-radius: 999px;
+    background: rgba(0,0,0,0.45); border: 2px solid #5ee7df; overflow: hidden; }
+  #battery-meter .fill { position: absolute; left: 0; top: 0; bottom: 0; width: 100%;
+    background: linear-gradient(90deg, #5ee7df, #ffb347); }
+  #battery-meter .label { position: relative; display: block; text-align: center; font-weight: 800;
+    line-height: 1.7em; color: #fff; text-shadow: 0 1px 3px #000; }
+  #call-chip { background: #5ee7df; color: #0b3b38; border-radius: 999px; padding: 0.25em 0.8em; font-weight: 800; }
+  #call-chip[hidden] { display: none; }
 </style>
 </head>
 <body>
@@ -57,6 +65,8 @@
   <div id="beta-meter" aria-label="BETA detection"><div class="fill"></div><span class="label">BETA!</span></div>
   <span id="hearts" aria-label="hearts remaining">♥♥♥</span>
   <span id="distract-hud" aria-label="distract charges">DISTRACT x3</span>
+  <div id="battery-meter" aria-label="fake call battery"><div class="fill"></div><span class="label">CALL</span></div>
+  <span id="call-chip" hidden>ON CALL</span>
   <button id="mute-btn" type="button">Sound: on</button>
 </div>
 <div id="gossip-banner" aria-live="polite"></div>
@@ -108,6 +118,9 @@ const lossReason = document.getElementById('loss-reason');
 const retryBtn = document.getElementById('retry-btn');
 const gossipBanner = document.getElementById('gossip-banner');
 const distractHudEl = document.getElementById('distract-hud');
+const batteryMeterEl = document.getElementById('battery-meter');
+const batteryFillEl = batteryMeterEl.querySelector('.fill');
+const callChip = document.getElementById('call-chip');
 
 const state = { mode: 'title', functionNo: 1, elapsed: 0 };
 
@@ -179,6 +192,14 @@ const keys = new Set();
 const STAGE_HOTSPOT = { x: 800, y: 180 };
 const LURE_MS = 2500;
 const GOSSIP_LINE = "Sharma's son got a promotion!";
+const CALL_DRAIN = 25;
+const CALL_RECHARGE = 12;
+const CALL_LOCK_BELOW = 20;
+const CALL_BREAK_DELAY = 0.8;
+
+let callHeld = false;
+let callLocked = false;
+let callStartedAt = 0;
 
 const tactics = {
   distractCharges: 3,
@@ -200,6 +221,8 @@ function hideGossip() {
 
 function updateTacticsHud() {
   distractHudEl.textContent = 'DISTRACT x' + tactics.distractCharges;
+  batteryFillEl.style.width = Math.max(0, Math.min(100, tactics.battery)).toFixed(0) + '%';
+  callChip.hidden = !tactics.onCall;
 }
 
 // Charges decrement only inside this guard, so a held/repeated key cannot
@@ -222,11 +245,84 @@ function useDistract() {
   return true;
 }
 
+function startCall() {
+  if (state.mode !== 'playing') return;
+  if (callLocked || tactics.battery <= 0) return;
+  callHeld = true;
+}
+
+function endCall() {
+  callHeld = false;
+}
+
+let audioCtx = null;
+
+function playRingtone() {
+  if (!audioEnabled) return;
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    audioCtx = audioCtx || new AC();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'square';
+    osc.frequency.value = 880;
+    gain.gain.value = 0.05;
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + 0.35);
+  } catch (err) { /* audio unavailable: the chase still happens */ }
+}
+
+function triggerRingtone() {
+  let nearest = null;
+  let best = Infinity;
+  for (const rel of relatives) {
+    const d = Math.hypot(rel.x - player.x, rel.y - player.y);
+    if (d < best) { best = d; nearest = rel; }
+  }
+  if (nearest) {
+    nearest.state = 'chase';
+    nearest.detection = 100;
+    nearest.chaseCooldown = 0;
+    nearest.question = 'Ringtone!';
+  }
+  playRingtone();
+}
+
 function updateTactics(dt) {
   if (tactics.lureUntil && state.elapsed >= tactics.lureUntil) {
     hideGossip();
     tactics.lureUntil = 0;
   }
+  if (callHeld && !callLocked && tactics.battery > 0) {
+    tactics.onCall = true;
+    if (!callStartedAt) callStartedAt = state.elapsed;
+    tactics.battery = Math.max(0, tactics.battery - CALL_DRAIN * dt);
+    if (tactics.battery <= 0) {
+      // At zero the call stops protecting you and the ringtone gives you away.
+      tactics.onCall = false;
+      callHeld = false;
+      callLocked = true;
+      triggerRingtone();
+    }
+  } else {
+    tactics.onCall = false;
+    callStartedAt = 0;
+    tactics.battery = Math.min(100, tactics.battery + CALL_RECHARGE * dt);
+    if (callLocked && tactics.battery > CALL_LOCK_BELOW) callLocked = false;
+  }
+  if (tactics.onCall && state.elapsed - callStartedAt >= CALL_BREAK_DELAY) {
+    for (const rel of relatives) {
+      if (rel.state === 'chase') {
+        rel.state = 'patrol';
+        rel.detection = 0;
+        rel.chaseCooldown = 0;
+      }
+    }
+  }
+  updateTacticsHud();
 }
 
 const pointer = { active: false, x: 0, y: 0, type: 'mouse' };
@@ -295,6 +391,9 @@ function resetRun() {
   tactics.battery = 100;
   tactics.lureUntil = 0;
   tactics.boundaryPenalty = 0;
+  callHeld = false;
+  callLocked = false;
+  callStartedAt = 0;
   hideGossip();
   resetPlayer();
   for (const rel of relatives) resetRelative(rel);
@@ -416,7 +515,7 @@ function updateRelative(rel, dt) {
       }
     }
   }
-  const canSee = now >= rel.blindUntil && now >= state.invulnerableUntil;
+  const canSee = now >= rel.blindUntil && now >= state.invulnerableUntil && !tactics.onCall;
   const inCone = pointInConeGeom(rel, player.x, player.y) && lineOfSight(rel, player);
   if (rel.state !== 'chase') {
     if (canSee && inCone) {
@@ -504,15 +603,17 @@ function step(dt) {
   if (keys.has('arrowdown') || keys.has('s')) iy += 1;
   if (ix || iy) {
     const len = Math.hypot(ix, iy);
-    player.vx = (ix / len) * player.speed;
-    player.vy = (iy / len) * player.speed;
+    const spd = player.speed * (tactics.onCall ? 0.5 : 1);
+    player.vx = (ix / len) * spd;
+    player.vy = (iy / len) * spd;
   } else if (pointer.active) {
     const dx = pointer.x - player.x;
     const dy = pointer.y - player.y;
     const dist = Math.hypot(dx, dy);
     if (dist > 6) {
-      player.vx = (dx / dist) * player.speed;
-      player.vy = (dy / dist) * player.speed;
+      const spd = player.speed * (tactics.onCall ? 0.5 : 1);
+      player.vx = (dx / dist) * spd;
+      player.vy = (dy / dist) * spd;
     } else {
       player.vx = 0;
       player.vy = 0;
@@ -710,10 +811,15 @@ window.addEventListener('keydown', (e) => {
   keys.add(k);
   if (k === 'm') toggleMute();
   if (!e.repeat && k === 'e') useDistract();
+  if (!e.repeat && k === ' ') startCall();
   if (MOVE_KEYS.has(k) || k === ' ') e.preventDefault();
 });
-window.addEventListener('keyup', (e) => keys.delete(keyName(e)));
-window.addEventListener('blur', () => keys.clear());
+window.addEventListener('keyup', (e) => {
+  const k = keyName(e);
+  keys.delete(k);
+  if (k === ' ') endCall();
+});
+window.addEventListener('blur', () => { keys.clear(); endCall(); });
 window.addEventListener('resize', fitCanvas);
 
 function toWorld(e) {
@@ -1115,6 +1221,64 @@ test('core-08-chasing-stays', () => {
   return true;
 });
 
+test('core-09-call-protects', () => {
+  resetRun();
+  relativesEnabled = true;
+  const rel = relatives[0];
+  isolateRelative(rel);
+  rel.x = 400; rel.y = 400; rel.angle = 0;
+  player.x = 560; player.y = 400;
+  startCall();
+  for (let i = 0; i < 30; i++) step(CONFIG.fixedDt);
+  if (!tactics.onCall) return 'ON CALL not active';
+  if (rel.detection !== 0) return 'detection rose to ' + rel.detection;
+  endCall();
+  return true;
+});
+
+test('core-09-battery-drain', () => {
+  resetRun();
+  relativesEnabled = true;
+  for (const r of relatives) r.debugHold = true;
+  tactics.battery = 100;
+  startCall();
+  let n = 0;
+  while (tactics.battery > 0 && n < 400) { step(CONFIG.fixedDt); n++; }
+  if (tactics.battery > 0.001) return 'battery=' + tactics.battery;
+  if (n < 200 || n > 280) return 'drain took ' + n + ' frames';
+  if (!(parseFloat(batteryFillEl.style.width) <= 0.1)) return 'HUD battery width=' + batteryFillEl.style.width;
+  return true;
+});
+
+test('core-09-ringtone-chase', () => {
+  resetRun();
+  relativesEnabled = true;
+  for (const r of relatives) { r.state = 'patrol'; r.detection = 0; r.debugHold = true; }
+  const nearest = relatives[0];
+  nearest.x = player.x + 100; nearest.y = player.y;
+  relatives[1].x = 50; relatives[1].y = 50;
+  relatives[2].x = 100; relatives[2].y = 50;
+  tactics.battery = 0.5;
+  startCall();
+  for (let i = 0; i < 4; i++) step(CONFIG.fixedDt);
+  if (tactics.onCall) return 'ON CALL survived zero battery';
+  if (nearest.state !== 'chase') return 'nearest relative state=' + nearest.state;
+  const chasing = relatives.filter((r) => r.state === 'chase').length;
+  if (chasing !== 1) return chasing + ' relatives chasing';
+  endCall();
+  return true;
+});
+
+test('core-09-recharge', () => {
+  resetRun();
+  relativesEnabled = true;
+  tactics.battery = 50;
+  endCall();
+  for (let i = 0; i < 60; i++) step(CONFIG.fixedDt);
+  if (!(tactics.battery > 50)) return 'battery stayed ' + tactics.battery;
+  return true;
+});
+
 window.__bw = {
   CONFIG: CONFIG,
   player: player,
@@ -1139,6 +1303,8 @@ window.__bw = {
   conePolygon: conePolygon,
   tactics: tactics,
   useDistract: useDistract,
+  startCall: startCall,
+  endCall: endCall,
   STAGE_HOTSPOT: STAGE_HOTSPOT,
   getHearts: () => hearts,
   tests: __tests
