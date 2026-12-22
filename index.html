@@ -232,6 +232,58 @@ function pointInConeGeom(rel, x, y) {
   return Math.abs(da) <= (rel.arch.fovDeg * Math.PI / 180) / 2;
 }
 
+function segRectT(ax, ay, bx, by, r) {
+  const dx = bx - ax;
+  const dy = by - ay;
+  let t0 = 0;
+  let t1 = 1;
+  const slabs = [[ax, dx, r.x, r.x + r.w], [ay, dy, r.y, r.y + r.h]];
+  for (const s of slabs) {
+    const p = s[0], d = s[1], min = s[2], max = s[3];
+    if (Math.abs(d) < 1e-9) {
+      if (p < min || p > max) return null;
+    } else {
+      let ta = (min - p) / d;
+      let tb = (max - p) / d;
+      if (ta > tb) { const tmp = ta; ta = tb; tb = tmp; }
+      if (ta > t0) t0 = ta;
+      if (tb < t1) t1 = tb;
+      if (t0 > t1) return null;
+    }
+  }
+  return t0;
+}
+
+function lineOfSight(from, to) {
+  for (const s of SOLIDS) {
+    const t = segRectT(from.x, from.y, to.x, to.y, s);
+    if (t !== null && t < 0.999) return false;
+  }
+  return true;
+}
+
+function conePolygon(rel) {
+  const fov = rel.arch.fovDeg * Math.PI / 180;
+  const half = fov / 2;
+  const range = rel.arch.coneRange;
+  const pts = [{ x: rel.x, y: rel.y }];
+  const N = 24;
+  for (let i = 0; i <= N; i++) {
+    const a = rel.angle - half + (fov * i) / N;
+    const dx = Math.cos(a);
+    const dy = Math.sin(a);
+    const ex = rel.x + dx * range;
+    const ey = rel.y + dy * range;
+    let bestT = 1;
+    for (const s of SOLIDS) {
+      const t = segRectT(rel.x, rel.y, ex, ey, s);
+      if (t !== null && t < bestT) bestT = t;
+    }
+    pts.push({ x: rel.x + dx * range * bestT, y: rel.y + dy * range * bestT });
+  }
+  return pts;
+}
+
 function relativeRects() {
   return relatives.map((rel) => ({ x: rel.x - rel.r, y: rel.y - rel.r, w: rel.r * 2, h: rel.r * 2 }));
 }
@@ -263,7 +315,7 @@ function updateRelative(rel, dt) {
     }
   }
   const canSee = now >= rel.blindUntil && now >= state.invulnerableUntil;
-  const inCone = pointInConeGeom(rel, player.x, player.y);
+  const inCone = pointInConeGeom(rel, player.x, player.y) && lineOfSight(rel, player);
   if (rel.state !== 'chase') {
     if (canSee && inCone) {
       rel.detection = Math.min(100, rel.detection + DETECT_RISE * dt);
@@ -395,10 +447,10 @@ function drawSolid(r) {
 }
 
 function drawCone(rel) {
-  const half = (rel.arch.fovDeg * Math.PI / 180) / 2;
+  const pts = conePolygon(rel);
   ctx.beginPath();
-  ctx.moveTo(rel.x, rel.y);
-  ctx.arc(rel.x, rel.y, rel.arch.coneRange, rel.angle - half, rel.angle + half);
+  ctx.moveTo(pts[0].x, pts[0].y);
+  for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
   ctx.closePath();
   ctx.fillStyle = rel.arch.color;
   ctx.fill();
@@ -863,6 +915,35 @@ test('core-06-respawn-safe', () => {
   return true;
 });
 
+test('core-04-los-blocked', () => {
+  resetRun();
+  relativesEnabled = true;
+  const rel = relatives[0];
+  isolateRelative(rel);
+  rel.x = 270; rel.y = 560; rel.angle = Math.PI / 2;
+  rel.detection = 0; rel.state = 'patrol';
+  player.x = 270; player.y = 800;
+  if (!pointInConeGeom(rel, player.x, player.y)) return 'player not in raw cone';
+  if (lineOfSight(rel, player)) return 'expected cover to block LOS';
+  for (let i = 0; i < 60; i++) step(CONFIG.fixedDt);
+  if (rel.detection > 0) return 'detection rose through cover (' + rel.detection + ')';
+  return true;
+});
+
+test('core-04-cone-clipped', () => {
+  resetRun();
+  relativesEnabled = true;
+  const rel = relatives[0];
+  isolateRelative(rel);
+  rel.x = 270; rel.y = 560; rel.angle = Math.PI / 2;
+  const poly = conePolygon(rel);
+  let maxY = -Infinity;
+  for (const p of poly) maxY = Math.max(maxY, p.y);
+  if (!(maxY > rel.y)) return 'cone has no extent';
+  if (!(maxY < 740)) return 'cone not clipped by buffet (maxY=' + maxY + ')';
+  return true;
+});
+
 window.__bw = {
   CONFIG: CONFIG,
   player: player,
@@ -883,6 +964,8 @@ window.__bw = {
   resetRun: resetRun,
   respawnPlayer: respawnPlayer,
   pointInConeGeom: pointInConeGeom,
+  lineOfSight: lineOfSight,
+  conePolygon: conePolygon,
   getHearts: () => hearts,
   tests: __tests
 };
