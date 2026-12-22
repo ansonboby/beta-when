@@ -79,6 +79,12 @@
     box-shadow: 0 0 30px #ff5c8a44, inset 0 1px 0 #ffffff22;
   }
   #boss-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #ff5c8a, #ffb020); transition: width .15s linear; }
+  #hint {
+    position: absolute; left: 50%; transform: translateX(-50%); bottom: 44px;
+    background: rgba(22, 7, 18, .78); border: 1px solid var(--line); border-radius: 999px;
+    padding: 8px 16px; font-size: 12px; font-weight: 700; letter-spacing: .04em; color: var(--cream);
+    white-space: nowrap; max-width: 92vw; overflow: hidden; text-overflow: ellipsis;
+  }
   #boss-name { position: absolute; inset: 0; display: grid; place-items: center; font-size: 11px; font-weight: 900; letter-spacing: .18em; text-shadow: 0 1px 4px #000; }
 
   #xp-wrap { position: absolute; left: 0; right: 0; bottom: 0; height: 18px; background: rgba(10, 3, 9, .85); }
@@ -213,6 +219,7 @@
   <div id="hp-wrap"><div id="hp-fill"></div><span id="hp-text">100 / 100</span></div>
   <div id="weapon-icons"></div>
   <div id="boss-bar" class="hidden"><div id="boss-fill"></div><span id="boss-name">GRANNY</span></div>
+  <div id="hint" class="hidden"></div>
   <div id="xp-wrap"><div id="xp-fill"></div><span id="level-badge">LV 1</span></div>
 </div>
 
@@ -499,7 +506,21 @@ const player = {
 const state = {
   mode: 'title', elapsed: 0, kills: 0, spawnTimer: 0,
   shake: 0, flash: 0, pendingLevels: 0, runWon: false,
+  waveIndex: 0, combo: 0, comboUntil: 0, maxCombo: 0, rush: false,
 };
+const WAVES = [
+  { t: 45, msg: 'The aunties have spotted you', burst: 5 },
+  { t: 90, msg: 'Cousins incoming', burst: 7 },
+  { t: 150, msg: 'Uncle wants to know your salary', burst: 8 },
+  { t: 210, msg: 'The chai is running out', burst: 10 },
+  { t: 270, msg: 'LAST CALL: the reception line forms', burst: 14 },
+];
+let hintTimer = 0;
+function showHint(text, secs) {
+  hintEl.textContent = text;
+  hintEl.classList.remove('hidden');
+  hintTimer = secs;
+}
 let enemies = [];
 let projectiles = [];
 let eProjectiles = [];
@@ -547,6 +568,7 @@ const bossBar = $('boss-bar');
 const bossFill = $('boss-fill');
 const bossName = $('boss-name');
 const functionChip = $('function-chip');
+const hintEl = $('hint');
 const nextBtn = $('next-btn');
 const rerollBtn = $('reroll-btn');
 const selftestEl = $('selftest-results');
@@ -773,6 +795,18 @@ function relativeAi(e, dt) {
       eProjectiles.push({ type: 'question', x: e.x, y: e.y, vx: Math.cos(a) * 220, vy: Math.sin(a) * 220, r: 9, dmg: e.dmg * 0.6, life: 2.6, spin: 0 });
       AudioEngine.chai();
     }
+  } else if (e.type === 'uncle') {
+    if (e.dashUntil > state.elapsed) {
+      e.x += Math.cos(e.dashAngle) * e.speed * 2.4 * dt;
+      e.y += Math.sin(e.dashAngle) * e.speed * 2.4 * dt;
+      return;
+    }
+    e.attackTimer -= dt;
+    if (e.attackTimer <= 0 && d < 380) {
+      e.attackTimer = 7;
+      e.dashAngle = a;
+      e.dashUntil = state.elapsed + 0.4;
+    }
   } else if (e.type === 'chaiwala') {
     e.attackTimer -= dt;
     if (e.attackTimer <= 0) {
@@ -793,10 +827,10 @@ function spawnEnemy(type, x, y, opts = {}) {
   const hpMul = (1 + (t / 60) * 0.5) * tierMul;
   const spMul = (1 + (t / 300) * 0.22) * (1 + functionTier * 0.06);
   const dmMul = (1 + (t / 300) * 0.3) * (1 + functionTier * 0.12);
-  const scale = opts.boss ? 1.6 : opts.elite ? 1.35 : 1;
+  const scale = opts.boss ? (opts.mini ? 1.35 : 1.6) : opts.elite ? 1.35 : 1;
   const e = {
     id: nextEnemyId++, type, x, y, r: def.r * scale,
-    hp: def.hp * hpMul * (opts.boss ? 4 : opts.elite ? 2.5 : 1) * scale,
+    hp: def.hp * hpMul * (opts.boss ? (opts.mini ? 1.8 : 4) : opts.elite ? 2.5 : 1) * scale,
     speed: def.speed * spMul * (opts.boss ? 0.8 : 1),
     dmg: def.dmg * dmMul * (opts.boss ? 1.5 : 1),
     xp: Math.ceil(def.xp * (opts.boss ? 12 : opts.elite ? 4 : 1)),
@@ -828,7 +862,7 @@ function spawnTick(dt) {
   state.spawnTimer -= dt;
   if (state.spawnTimer > 0) return;
   const t = state.elapsed;
-  state.spawnTimer = Math.max(0.34, 1.0 - t * 0.0023);
+  state.spawnTimer = (state.rush ? 0.55 : 1) * Math.max(0.34, 1.0 - t * 0.0023);
   const count = 1 + Math.floor(t / 65);
   for (let i = 0; i < count; i++) {
     const p = spawnPointAroundView();
@@ -840,12 +874,16 @@ function checkBosses() {
   const t = state.elapsed;
   if (t > 120 && !bossSpawned.elite1) {
     bossSpawned.elite1 = true;
-    const p = spawnPointAroundView(); spawnEnemy('uncle', p.x, p.y, { elite: true });
-    pushToast('Elite Uncle incoming: "Which college?"');
+    const p = spawnPointAroundView();
+    const e = spawnEnemy('aunty', p.x, p.y, { boss: true, mini: true });
+    if (e) e.bossTitle = 'MATCHMAKER AUNTY · WHEN MARRIED?';
+    pushToast('Matchmaker Aunty has arrived: "When married?"');
   }
   if (t > 240 && !bossSpawned.boss) {
     bossSpawned.boss = true;
-    const p = spawnPointAroundView(); spawnEnemy('granny', p.x, p.y, { boss: true });
+    const p = spawnPointAroundView();
+    const e = spawnEnemy('granny', p.x, p.y, { boss: true });
+    if (e) e.bossTitle = 'GRANNY · WHEN BABY?';
     pushToast('GRANNY has arrived: "When baby?"');
   }
 }
@@ -857,7 +895,7 @@ function bossAi(e, dt) {
   if (frac < 0.66 && e.phase === 1) { e.phase = 2; e.speed *= 1.15; pushToast('Granny: "Beta, married?"'); }
   if (frac < 0.33 && e.phase === 2) { e.phase = 3; e.speed *= 1.25; pushToast('Granny is ENRAGED!'); }
   if (e.attackTimer > 0) return;
-  e.attackTimer = e.phase === 3 ? 2.2 : e.phase === 2 ? 3.0 : 3.6;
+  e.attackTimer = e.phase === 3 ? 2.5 : e.phase === 2 ? 3.6 : 4.2;
   const roll = rng();
   if (roll < 0.45) {
     const n = e.phase === 3 ? 14 : 10;
@@ -948,6 +986,10 @@ function killEnemy(e) {
   if (e.dead) return;
   e.dead = true;
   state.kills++;
+  state.combo++;
+  state.comboUntil = state.elapsed + 2.5;
+  state.maxCombo = Math.max(state.maxCombo, state.combo);
+  if (state.combo >= 10 && state.combo % 10 === 0) addText(player.x, player.y - 40, 'x' + state.combo + '!', '#ffb020');
   burst(e.x, e.y, e.color, e.boss ? 26 : e.elite ? 16 : 8);
   if (e.boss) { state.shake = 14; AudioEngine.win(); }
   const gems = e.boss ? 5 : e.elite ? 3 : 1;
@@ -976,7 +1018,7 @@ function gainXp(v) {
     player.level++;
     state.pendingLevels++;
     player.xpNext = xpCost(player.level);
-    player.hp = Math.min(player.maxHp, player.hp + 8);
+    player.hp = Math.min(player.maxHp, player.hp + 10);
     AudioEngine.level();
   }
 }
@@ -1041,6 +1083,7 @@ function openLevelUp() {
   });
   rerollBtn.textContent = 'Re-roll (' + rerolls + ')';
   rerollBtn.disabled = rerolls <= 0;
+  if (!storage.get('bw-seen-upgrade', false)) { storage.set('bw-seen-upgrade', true); }
   state.mode = 'levelup';
   showOverlay('levelup');
 }
@@ -1080,8 +1123,10 @@ function resetRun() {
   player.xp = 0; player.xpNext = xpCost(1); player.invulnUntil = -1; player.facing = 0;
   state.elapsed = 0; state.kills = 0; state.spawnTimer = 0.4;
   state.shake = 0; state.flash = 0; state.pendingLevels = 0; state.runWon = false;
+  state.waveIndex = 0; state.combo = 0; state.maxCombo = 0; state.rush = false;
   functionTier = 0;
   for (const id of CONFIG.startWeapons) weapons.push({ id, level: 1, timer: 0.5 });
+  hintEl.classList.add('hidden'); hintTimer = 0;
   camera.x = clamp(player.x - view.w / 2, 0, Math.max(0, WORLD.w - view.w));
   camera.y = clamp(player.y - view.h / 2, 0, Math.max(0, WORLD.h - view.h));
 }
@@ -1095,6 +1140,7 @@ function resetFunctionState() {
   player.hp = player.maxHp;
   state.elapsed = 0; state.spawnTimer = 0.4; state.shake = 0; state.flash = 0;
   state.pendingLevels = 0; state.runWon = false;
+  state.waveIndex = 0; state.combo = 0; state.maxCombo = 0; state.rush = false;
   camera.x = clamp(player.x - view.w / 2, 0, Math.max(0, WORLD.w - view.w));
   camera.y = clamp(player.y - view.h / 2, 0, Math.max(0, WORLD.h - view.h));
 }
@@ -1108,6 +1154,7 @@ function startGame() {
   renderWeaponIcons();
   updateHud();
   AudioEngine.choose();
+  showHint('Move to dodge · your tactics fire automatically', 6);
   for (let i = 0; i < 3; i++) {
     const p = spawnPointAroundView();
     spawnEnemy('cousin', p.x, p.y);
@@ -1164,9 +1211,9 @@ function updateBestDisplay() {
 function showResult(won) {
   $('result-title').textContent = won ? 'FUNCTION SURVIVED!' : 'CORNERED!';
   $('result-kicker').textContent = won ? 'You made it out alive' : 'The function is over';
-  $('result-copy').textContent = won
+  $('result-copy').textContent = (won
     ? 'Five minutes of questions, dodged. The next function is already inviting you.'
-    : 'A relative got you with a question you could not dodge.';
+    : 'A relative got you with a question you could not dodge.') + ' Max combo x' + state.maxCombo + '.';
   $('result-time').textContent = fmtTime(state.elapsed);
   $('result-kills').textContent = state.kills;
   $('result-level').textContent = player.level;
@@ -1187,6 +1234,17 @@ function step(dt) {
   state.elapsed += dt;
   if (state.elapsed >= RUN_SECONDS) { win(); return; }
   checkBosses();
+
+  const wave = WAVES[state.waveIndex];
+  if (wave && state.elapsed >= wave.t) {
+    state.waveIndex++;
+    pushToast(wave.msg);
+    if (wave.t >= 270) state.rush = true;
+    for (let i = 0; i < wave.burst; i++) { const p = spawnPointAroundView(); spawnEnemy(pickEnemyType(state.elapsed), p.x, p.y); }
+    AudioEngine.bolt();
+  }
+  if (state.combo && state.elapsed > state.comboUntil) state.combo = 0;
+  if (hintTimer > 0) { hintTimer -= dt; if (hintTimer <= 0) hintEl.classList.add('hidden'); }
 
   const s = stats();
   // move
@@ -1509,7 +1567,7 @@ function updateBossBar() {
   if (boss) {
     bossBar.classList.remove('hidden');
     bossFill.style.width = clamp(boss.hp / boss.maxHp, 0, 1) * 100 + '%';
-    bossName.textContent = 'GRANNY · WHEN BABY? · ' + Math.ceil(boss.hp);
+    bossName.textContent = (boss.bossTitle || 'BOSS') + ' · ' + Math.ceil(boss.hp);
   } else {
     bossBar.classList.add('hidden');
   }
@@ -1521,7 +1579,7 @@ function updateHud() {
   hpText.textContent = Math.max(0, Math.ceil(player.hp)) + ' / ' + player.maxHp;
   xpFill.style.width = Math.min(100, (player.xp / player.xpNext) * 100) + '%';
   levelBadge.textContent = 'LV ' + player.level;
-  killEl.textContent = state.kills;
+  killEl.textContent = state.kills + (state.combo >= 3 ? ' · x' + state.combo : '');
   timerEl.textContent = fmtTime(state.elapsed) + ' / ' + fmtTime(RUN_SECONDS);
   functionChip.textContent = 'Function ' + (functionTier + 1) + ' · ' + FUNCTION_NAMES[functionTier % FUNCTION_NAMES.length];
   updateBossBar();
@@ -2197,6 +2255,46 @@ test('bomb damages relatives around you', () => {
   if (e.hp >= hp) return 'bomb did nothing';
 });
 
+test('wave director announces and bursts', () => {
+  resetRun(); state.mode = 'playing';
+  state.elapsed = WAVES[0].t + 1;
+  const before = enemies.length;
+  step(0.016);
+  if (state.waveIndex !== 1) return 'wave index ' + state.waveIndex;
+  if (enemies.length <= before) return 'no burst';
+});
+
+test('combo rises on kills and expires', () => {
+  resetRun(); state.mode = 'playing';
+  const e = spawnEnemy('kid', player.x + 40, player.y);
+  damageEnemy(e, e.hp + 1);
+  if (state.combo !== 1) return 'combo ' + state.combo;
+  state.elapsed = state.comboUntil + 1;
+  step(0.016);
+  if (state.combo !== 0) return 'combo did not expire';
+});
+
+test('matchmaker boss arrives at two minutes', () => {
+  resetRun(); state.mode = 'playing';
+  state.elapsed = 121;
+  step(0.016);
+  const boss = enemies.find((e) => e.boss && String(e.bossTitle).indexOf('MATCHMAKER') === 0);
+  if (!boss) return 'no matchmaker';
+});
+
+test('uncle charges at the player', () => {
+  resetRun(); state.mode = 'playing';
+  const e = spawnEnemy('uncle', player.x + 150, player.y);
+  e.attackTimer = 0;
+  step(0.016);
+  if (!(e.dashUntil > state.elapsed)) return 'no charge';
+});
+
+test('onboarding hint shows on a new run', () => {
+  startGame();
+  if (document.getElementById('hint').classList.contains('hidden')) return 'hint hidden';
+});
+
 function runSelftests() {
   const results = [];
   let passed = 0, failed = 0;
@@ -2232,7 +2330,7 @@ window.__bw = {
   spawnPickup, collectPickup, updatePickups, tryEvolve, EVOLUTIONS,
   get pickups() { return pickups; }, set pickups(v) { pickups = v; },
   get rerolls() { return rerolls; }, set rerolls(v) { rerolls = v; },
-  checkBosses, bossAi, updateEnemyProjectiles, updateTelegraphs, nextFunction, resolveObstacles, OBSTACLES, FUNCTION_NAMES,
+  checkBosses, bossAi, updateEnemyProjectiles, updateTelegraphs, nextFunction, resolveObstacles, OBSTACLES, FUNCTION_NAMES, WAVES, showHint,
   get functionTier() { return functionTier; },
   get eProjectiles() { return eProjectiles; }, set eProjectiles(v) { eProjectiles = v; },
   get telegraphs() { return telegraphs; }, set telegraphs(v) { telegraphs = v; },
