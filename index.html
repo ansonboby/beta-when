@@ -56,6 +56,10 @@
     line-height: 1.7em; color: #fff; text-shadow: 0 1px 3px #000; }
   #call-chip { background: #5ee7df; color: #0b3b38; border-radius: 999px; padding: 0.25em 0.8em; font-weight: 800; }
   #call-chip[hidden] { display: none; }
+  #touch-bar { position: fixed; bottom: 2vmin; left: 50%; transform: translateX(-50%); display: none;
+    gap: 2vmin; z-index: 5; }
+  @media (pointer: coarse), (max-width: 640px) { #touch-bar { display: flex; } }
+  #touch-bar button { min-width: 5.2em; padding: 0.8em 1em; touch-action: none; user-select: none; }
 </style>
 </head>
 <body>
@@ -67,7 +71,14 @@
   <span id="distract-hud" aria-label="distract charges">DISTRACT x3</span>
   <div id="battery-meter" aria-label="fake call battery"><div class="fill"></div><span class="label">CALL</span></div>
   <span id="call-chip" hidden>ON CALL</span>
+  <span id="no-hud" aria-label="boundary charges">NO. x1</span>
+  <span id="penalty-hud" aria-label="boundary penalty">Penalty 0</span>
   <button id="mute-btn" type="button">Sound: on</button>
+</div>
+<div id="touch-bar">
+  <button id="btn-distract" type="button">DISTRACT</button>
+  <button id="btn-call" type="button">CALL</button>
+  <button id="btn-no" type="button">NO.</button>
 </div>
 <div id="gossip-banner" aria-live="polite"></div>
 <div id="title-overlay">
@@ -121,6 +132,8 @@ const distractHudEl = document.getElementById('distract-hud');
 const batteryMeterEl = document.getElementById('battery-meter');
 const batteryFillEl = batteryMeterEl.querySelector('.fill');
 const callChip = document.getElementById('call-chip');
+const noHudEl = document.getElementById('no-hud');
+const penaltyHudEl = document.getElementById('penalty-hud');
 
 const state = { mode: 'title', functionNo: 1, elapsed: 0 };
 
@@ -196,10 +209,15 @@ const CALL_DRAIN = 25;
 const CALL_RECHARGE = 12;
 const CALL_LOCK_BELOW = 20;
 const CALL_BREAK_DELAY = 0.8;
+const BOUNDARY_RADIUS = 220;
+const BOUNDARY_PUSH = 120;
+const BOUNDARY_STUN = 1.2;
+const BOUNDARY_PENALTY = 150;
 
 let callHeld = false;
 let callLocked = false;
 let callStartedAt = 0;
+let shockwave = null;
 
 const tactics = {
   distractCharges: 3,
@@ -223,6 +241,8 @@ function updateTacticsHud() {
   distractHudEl.textContent = 'DISTRACT x' + tactics.distractCharges;
   batteryFillEl.style.width = Math.max(0, Math.min(100, tactics.battery)).toFixed(0) + '%';
   callChip.hidden = !tactics.onCall;
+  noHudEl.textContent = 'NO. x' + tactics.noCharges;
+  penaltyHudEl.textContent = 'Penalty ' + tactics.boundaryPenalty;
 }
 
 // Charges decrement only inside this guard, so a held/repeated key cannot
@@ -273,6 +293,33 @@ function playRingtone() {
     osc.start();
     osc.stop(audioCtx.currentTime + 0.35);
   } catch (err) { /* audio unavailable: the chase still happens */ }
+}
+
+function useBoundary() {
+  if (state.mode !== 'playing') return false;
+  if (tactics.noCharges <= 0) return false;
+  tactics.noCharges--;
+  tactics.boundaryPenalty += BOUNDARY_PENALTY;
+  shockwave = { x: player.x, y: player.y, until: state.elapsed + 0.4 };
+  for (const rel of relatives) {
+    const dx = rel.x - player.x;
+    const dy = rel.y - player.y;
+    const d = Math.hypot(dx, dy);
+    if (d <= BOUNDARY_RADIUS) {
+      const nx = d ? dx / d : 1;
+      const ny = d ? dy / d : 0;
+      // Shove first, then stun, so a pushed relative cannot re-detect this frame.
+      rel.x += nx * BOUNDARY_PUSH;
+      rel.y += ny * BOUNDARY_PUSH;
+      resolveCollision(rel, SOLIDS);
+      rel.state = 'patrol';
+      rel.detection = 0;
+      rel.chaseCooldown = 0;
+      rel.stunUntil = state.elapsed + BOUNDARY_STUN;
+    }
+  }
+  updateTacticsHud();
+  return true;
 }
 
 function triggerRingtone() {
@@ -394,6 +441,7 @@ function resetRun() {
   callHeld = false;
   callLocked = false;
   callStartedAt = 0;
+  shockwave = null;
   hideGossip();
   resetPlayer();
   for (const rel of relatives) resetRelative(rel);
@@ -515,7 +563,7 @@ function updateRelative(rel, dt) {
       }
     }
   }
-  const canSee = now >= rel.blindUntil && now >= state.invulnerableUntil && !tactics.onCall;
+  const canSee = now >= rel.blindUntil && now >= state.invulnerableUntil && now >= rel.stunUntil && !tactics.onCall;
   const inCone = pointInConeGeom(rel, player.x, player.y) && lineOfSight(rel, player);
   if (rel.state !== 'chase') {
     if (canSee && inCone) {
@@ -760,6 +808,15 @@ function draw() {
   ctx.beginPath();
   ctx.arc(player.x, player.y, player.r - 2, 0, Math.PI * 2);
   ctx.stroke();
+
+  if (shockwave && state.elapsed < shockwave.until) {
+    const t = 1 - (shockwave.until - state.elapsed) / 0.4;
+    ctx.beginPath();
+    ctx.arc(shockwave.x, shockwave.y, 30 + t * (BOUNDARY_RADIUS - 30), 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(255,233,199,' + (1 - t).toFixed(3) + ')';
+    ctx.lineWidth = 10;
+    ctx.stroke();
+  }
 }
 
 let rafId = null;
@@ -811,6 +868,7 @@ window.addEventListener('keydown', (e) => {
   keys.add(k);
   if (k === 'm') toggleMute();
   if (!e.repeat && k === 'e') useDistract();
+  if (!e.repeat && k === 'q') useBoundary();
   if (!e.repeat && k === ' ') startCall();
   if (MOVE_KEYS.has(k) || k === ' ') e.preventDefault();
 });
@@ -856,6 +914,16 @@ canvas.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false
 
 playBtn.addEventListener('click', startGame);
 retryBtn.addEventListener('click', () => { resetRun(); relativesEnabled = true; startLoop(); });
+
+const btnDistract = document.getElementById('btn-distract');
+const btnCall = document.getElementById('btn-call');
+const btnNo = document.getElementById('btn-no');
+btnDistract.addEventListener('pointerdown', (e) => { e.preventDefault(); useDistract(); });
+btnNo.addEventListener('pointerdown', (e) => { e.preventDefault(); useBoundary(); });
+btnCall.addEventListener('pointerdown', (e) => { e.preventDefault(); startCall(); });
+for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) {
+  btnCall.addEventListener(ev, () => endCall());
+}
 
 const muteBtn = document.getElementById('mute-btn');
 
@@ -1279,6 +1347,61 @@ test('core-09-recharge', () => {
   return true;
 });
 
+test('core-10-shove-stun', () => {
+  resetRun();
+  relativesEnabled = true;
+  const rel = relatives[0];
+  rel.debugHold = false;
+  rel.x = player.x + 80; rel.y = player.y;
+  const d0 = Math.hypot(rel.x - player.x, rel.y - player.y);
+  useBoundary();
+  const d1 = Math.hypot(rel.x - player.x, rel.y - player.y);
+  if (!(d1 > d0)) return 'not pushed away (' + d0 + ' -> ' + d1 + ')';
+  if (!(rel.stunUntil > state.elapsed)) return 'not stunned';
+  if (rel.state === 'chase') return 'chase not dropped';
+  return true;
+});
+
+test('core-10-penalty', () => {
+  resetRun();
+  relativesEnabled = true;
+  useBoundary();
+  if (tactics.boundaryPenalty !== 150) return 'penalty=' + tactics.boundaryPenalty;
+  if (!/150/.test(penaltyHudEl.textContent)) return 'HUD penalty=' + penaltyHudEl.textContent;
+  return true;
+});
+
+test('core-10-one-charge', () => {
+  resetRun();
+  relativesEnabled = true;
+  useBoundary();
+  const before = tactics.boundaryPenalty;
+  useBoundary();
+  if (tactics.boundaryPenalty !== before) return 'penalty applied twice';
+  if (tactics.noCharges !== 0) return 'charges=' + tactics.noCharges;
+  return true;
+});
+
+test('core-10-buttons', () => {
+  resetRun();
+  relativesEnabled = true;
+  const bd = document.getElementById('btn-distract');
+  const bc = document.getElementById('btn-call');
+  const bn = document.getElementById('btn-no');
+  if (!bd || !bc || !bn) return 'missing touch button(s)';
+  const c0 = tactics.distractCharges;
+  bd.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 11 }));
+  if (tactics.distractCharges !== c0 - 1) return 'distract button did not fire';
+  const n0 = tactics.noCharges;
+  bn.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 12 }));
+  if (tactics.noCharges !== n0 - 1) return 'no button did not fire';
+  bc.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 13 }));
+  if (!callHeld) return 'call button pointerdown did not hold';
+  bc.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 13 }));
+  if (callHeld) return 'call button pointerup did not release';
+  return true;
+});
+
 window.__bw = {
   CONFIG: CONFIG,
   player: player,
@@ -1303,6 +1426,7 @@ window.__bw = {
   conePolygon: conePolygon,
   tactics: tactics,
   useDistract: useDistract,
+  useBoundary: useBoundary,
   startCall: startCall,
   endCall: endCall,
   STAGE_HOTSPOT: STAGE_HOTSPOT,
