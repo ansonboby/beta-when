@@ -28,8 +28,8 @@ See: .planning/PROJECT.md (updated 2026-12-22)
 ## Current Position
 
 Phase: 1 (The Function) — READY TO EXECUTE
-Plan: 1 draft plan written (`phases/01-the-function/01-01-PLAN.md`) — awaiting user approval
-Status: Ready to plan (planning)
+Plan: 4 plans written (`phases/01-the-function/01-01..01-04-PLAN.md`, waves 1-4) — awaiting user approval
+Status: Ready to execute (plans passed requirements + decision coverage gates)
 Last activity: 2026-12-22 — fresh planning-only folder + public repo created; plan awaits approval
 
 Progress: [░░░░░░░░░░] 0%
@@ -37,7 +37,7 @@ Progress: [░░░░░░░░░░] 0%
 ## Handoff (main agent — read first)
 
 - **Planning only so far.** There is no `index.html`, app code, or deployment in this repo yet.
-- Read first: `PROJECT.md`, `REQUIREMENTS.md`, `ROADMAP.md`, `phases/01-the-function/01-CONTEXT.md`, `phases/01-the-function/01-01-PLAN.md`.
+- Read first: `PROJECT.md`, `REQUIREMENTS.md`, `ROADMAP.md`, `phases/01-the-function/01-CONTEXT.md`, then plans `phases/01-the-function/01-01..01-04-PLAN.md` (execution order = wave order).
 - **Do not write code until the user has reviewed and approved the plan.** The user's workflow is: plan → their go-ahead → build.
 - Phase 1 is locked to `CORE-01..CORE-15`: one self-contained `index.html` (Canvas 2D, DOM overlays, WebAudio, localStorage; no build step, no dependencies, no network calls, no AI), verified in a real browser at 390×844 and 1920×1080.
 - Then Phase 2 (`SHIP-01..SHIP-04`): GitHub Pages/Vercel deploy, visual QA screenshots, 90-second demo video, README mechanics table + Devpost two sentences.
