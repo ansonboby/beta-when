@@ -20,17 +20,17 @@
 
 ### Tactics
 
-- [ ] **CORE-08**: DISTRACT: 3 charges per function; pressing E / tapping the button announces "Sharma's son got a promotion!" and lures every non-chasing relative toward the stage hotspot for ~2.5s, clearing detection.
-- [ ] **CORE-09**: FAKE CALL: hold Space / the button to enter "ON CALL"; relatives ignore the player while it is held, movement slows, battery drains (~4s) and recharges when released. If battery hits zero while still held, a ringtone alerts the nearest relative into a chase.
-- [ ] **CORE-10**: "NO." BOUNDARY: one charge per function; pressing Q / tapping the button emits a shockwave that pushes every relative within radius away and stuns them briefly; it deducts a score penalty.
+- [x] **CORE-08**: DISTRACT: 3 charges per function; pressing E / tapping the button announces "Sharma's son got a promotion!" and lures every non-chasing relative toward the stage hotspot for ~2.5s, clearing detection.
+- [x] **CORE-09**: FAKE CALL: hold Space / the button to enter "ON CALL"; relatives ignore the player while it is held, movement slows, battery drains (~4s) and recharges when released. If battery hits zero while still held, a ringtone alerts the nearest relative into a chase.
+- [x] **CORE-10**: "NO." BOUNDARY: one charge per function; pressing Q / tapping the button emits a shockwave that pushes every relative within radius away and stuns them briefly; it deducts a score penalty.
 
 ### Goal, progression & feedback
 
-- [ ] **CORE-11**: Samosas (3 per function): walking over one collects it with feedback; the EXIT stays locked until at least one samosa is eaten, with an on-screen message when reached too early.
-- [ ] **CORE-12**: Reaching the unlocked EXIT completes the function, shows a score breakdown (base, time, samosas, hearts, no-contact bonus, boundary penalty), and advances to the next function with more/faster relatives and longer cones.
-- [ ] **CORE-13**: 8 named functions cycle and then continue with increasing difficulty; best total score persists in localStorage.
-- [ ] **CORE-14**: Win and lose screens include a two-line result summary, COPY RESULT button (clipboard + fallback), and instant RETRY button.
-- [ ] **CORE-15**: Visual and audio feedback: animated detection shout, chase ring, screen shake, emoji burst particles, WebAudio beeps (muteable); reduced-motion preference disables nonessential CSS animation.
+- [x] **CORE-11**: Samosas (3 per function): walking over one collects it with feedback; the EXIT stays locked until at least one samosa is eaten, with an on-screen message when reached too early.
+- [x] **CORE-12**: Reaching the unlocked EXIT completes the function, shows a score breakdown (base, time, samosas, hearts, no-contact bonus, boundary penalty), and advances to the next function with more/faster relatives and longer cones.
+- [x] **CORE-13**: 8 named functions cycle and then continue with increasing difficulty; best total score persists in localStorage.
+- [x] **CORE-14**: Win and lose screens include a two-line result summary, COPY RESULT button (clipboard + fallback), and instant RETRY button.
+- [x] **CORE-15**: Visual and audio feedback: animated detection shout, chase ring, screen shake, emoji burst particles, WebAudio beeps (muteable); reduced-motion preference disables nonessential CSS animation.
 
 ### Submission
 
@@ -59,7 +59,8 @@
 |-------------|-------|--------|
 | CORE-01..03 | Phase 1 | Complete (01-01) |
 | CORE-04..07 | Phase 1 | Complete (01-02) |
-| CORE-08..15 | Phase 1 | Pending |
+| CORE-08..10 | Phase 1 | Complete (01-03) |
+| CORE-11..15 | Phase 1 | Complete (01-04) |
 | SHIP-01..04 | Phase 2 | Pending |
 
 **Coverage:**

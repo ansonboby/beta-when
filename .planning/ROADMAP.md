@@ -34,7 +34,7 @@ Plans:
 - [x] 01-03-PLAN.md — Tactics: DISTRACT, FAKE CALL with battery/ringtone, "NO." boundary, touch buttons
 
 **Wave 4** *(blocked on Wave 3 completion)*
-- [ ] 01-04-PLAN.md — Loop completion: samosas + exit gate, score breakdown, 8 functions, best score, result screens, juice
+- [x] 01-04-PLAN.md — Loop completion: samosas + exit gate, score breakdown, 8 functions, best score, result screens, juice
 
 ### Phase 2: Escape & Submit
 **Goal**: The game is publicly playable from a fresh GitHub repo and both hosting URLs, verified visually, and packaged with a 90-second demo video and submission copy.
