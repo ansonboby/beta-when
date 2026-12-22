@@ -461,6 +461,7 @@ let nextEnemyId = 1;
 const camera = { x: 0, y: 0 };
 let levelChoices = [];
 const FUNCTION_NAMES = ['Diwali Housewarming', "Cousin's Wedding", "Naani's Birthday", 'Roka Ceremony', 'Baby Shower', 'Anniversary Party', 'Griha Pravesh', 'The Big Wedding'];
+const FUNCTION_TINTS = ['#00000000', '#ff8a5c16', '#7b5cff1c', '#33d6c016', '#ff5c8a16', '#ffb02016', '#0ea5e91a', '#e11d4816'];
 let functionTier = 0;
 let titleTime = 0;
 
@@ -1367,6 +1368,8 @@ function drawBackground(g) {
   if (floorCanvas) {
     g.drawImage(floorCanvas, 0, 0);
     g.fillStyle = '#14051040';
+    g.fillRect(0, 0, WORLD.w, WORLD.h);
+    g.fillStyle = FUNCTION_TINTS[functionTier % FUNCTION_TINTS.length];
     g.fillRect(0, 0, WORLD.w, WORLD.h);
   } else {
     const grad = g.createLinearGradient(0, 0, 0, WORLD.h);
