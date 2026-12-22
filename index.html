@@ -56,6 +56,22 @@
     pointer-events: none; background: var(--pink); color: #24000f; font-weight: 800; padding: 0.5em 1.2em;
     border-radius: 999px; font-size: clamp(13px, 2.2vmin, 22px); transition: opacity 0.15s ease, transform 0.15s ease; }
   #exit-toast.show { opacity: 1; transform: translate(-50%, 0); }
+  #shout { position: fixed; top: 32vh; left: 50%; transform: translate(-50%, -50%) scale(0.4) rotate(-8deg);
+    font-size: clamp(40px, 12vmin, 140px); font-weight: 900; color: var(--pink); opacity: 0;
+    pointer-events: none; letter-spacing: 0.04em; text-align: center;
+    text-shadow: 0 0.06em 0 #7a1f3d, 0 0 0.4em rgba(255,92,138,0.6); }
+  #shout.show { animation: shoutPop 0.8s ease-out; }
+  @keyframes shoutPop {
+    0% { opacity: 0; transform: translate(-50%, -50%) scale(0.4) rotate(-8deg); }
+    25% { opacity: 1; transform: translate(-50%, -50%) scale(1.15) rotate(3deg); }
+    60% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(-2deg); }
+    100% { opacity: 0; transform: translate(-50%, -50%) scale(1.3) rotate(0deg); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important;
+      transition-duration: 0.001ms !important; }
+    #shout.show { animation: none; opacity: 1; }
+  }
   #gossip-banner { position: fixed; top: 12vh; left: 50%; transform: translate(-50%, -10px); opacity: 0;
     pointer-events: none; background: #fff5e6; color: #2a0f24; font-weight: 800; padding: 0.5em 1.2em;
     border: 3px solid var(--marigold); border-radius: 999px; font-size: clamp(13px, 2.2vmin, 22px);
@@ -96,6 +112,7 @@
 </div>
 <div id="gossip-banner" aria-live="polite"></div>
 <div id="exit-toast" aria-live="polite"></div>
+<div id="shout" aria-hidden="true">BETA!</div>
 <div id="title-overlay">
   <h1>BETA, WHEN?</h1>
   <p class="tagline">Survive the family function.</p>
@@ -300,6 +317,8 @@ function useDistract() {
   tactics.distractCharges--;
   tactics.lureUntil = state.elapsed + LURE_MS / 1000;
   showGossip(GOSSIP_LINE);
+  beep(520, 0.1);
+  spawnParticles('distract', STAGE_HOTSPOT.x, STAGE_HOTSPOT.y, 8);
   for (const rel of relatives) {
     rel.detection = 0;
     if (rel.state !== 'chase') {
@@ -314,6 +333,7 @@ function useDistract() {
 function startCall() {
   if (state.mode !== 'playing') return;
   if (callLocked || tactics.battery <= 0) return;
+  if (!callHeld) beep(700, 0.06);
   callHeld = true;
 }
 
@@ -377,6 +397,9 @@ function useBoundary() {
   tactics.noCharges--;
   tactics.boundaryPenalty += BOUNDARY_PENALTY;
   shockwave = { x: player.x, y: player.y, until: state.elapsed + 0.4 };
+  beep(300, 0.15, 'square');
+  shakeScreen(8, 0.2);
+  spawnParticles('boundary', player.x, player.y, 10);
   for (const rel of relatives) {
     const dx = rel.x - player.x;
     const dy = rel.y - player.y;
@@ -461,7 +484,46 @@ const PARTICLE_EMOJI = {
 
 let reducedMotion = false;
 
+// Read once at boot and again on media-query change; the loop and the CSS both
+// respect it (CORE-15).
+function applyMotionPreference() {
+  let matches = false;
+  try {
+    const mq = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+    matches = !!(mq && mq.matches);
+  } catch (err) {
+    matches = false;
+  }
+  reducedMotion = matches;
+  document.body.classList.toggle('reduced-motion', reducedMotion);
+}
+applyMotionPreference();
+try {
+  const motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  if (motionQuery && motionQuery.addEventListener) motionQuery.addEventListener('change', applyMotionPreference);
+} catch (err) { /* no motion query: stay with the default */ }
+
 function particleCap() { return reducedMotion ? 16 : 120; }
+
+const shoutEl = document.getElementById('shout');
+let shoutHideAt = 0;
+
+function showShout() {
+  if (!shoutEl) return;
+  shoutEl.classList.remove('show');
+  void shoutEl.offsetWidth;
+  shoutEl.classList.add('show');
+  shoutHideAt = state.elapsed + 0.9;
+}
+
+let shakeUntil = 0;
+let shakeMag = 0;
+
+function shakeScreen(mag, dur) {
+  if (reducedMotion) return;
+  shakeMag = mag;
+  shakeUntil = state.elapsed + dur;
+}
 
 function spawnParticles(kind, x, y, n) {
   const set = PARTICLE_EMOJI[kind] || ['✨'];
@@ -941,6 +1003,7 @@ function updateRelative(rel, dt) {
         rel.question = rel.arch.questions[rel.qCount % rel.arch.questions.length];
         rel.qCount++;
         rel.chaseCooldown = 0;
+        showShout();
       }
     } else {
       rel.detection = Math.max(0, rel.detection - DETECT_DECAY * dt);
@@ -993,6 +1056,7 @@ function doCatch(rel) {
   showCaught(rel);
   spawnParticles('caught', rel.x, rel.y, 8);
   beep(160, 0.25, 'sawtooth');
+  shakeScreen(10, 0.2);
   respawnPlayer();
   if (hearts <= 0) showLoss(rel);
   updateHud();
@@ -1056,6 +1120,10 @@ function step(dt) {
   if (exitToastHideAt && state.elapsed > exitToastHideAt) {
     exitToastEl.classList.remove('show');
     exitToastHideAt = 0;
+  }
+  if (shoutHideAt && state.elapsed > shoutHideAt) {
+    shoutEl.classList.remove('show');
+    shoutHideAt = 0;
   }
   if (state.mode !== 'playing') return;
   if (relativesEnabled) {
@@ -1125,6 +1193,14 @@ function drawBubble(rel) {
 }
 
 function drawRelative(rel) {
+  if (rel.state === 'chase') {
+    const pulse = reducedMotion ? 1 : 1 + Math.sin(state.elapsed * 10) * 0.12;
+    ctx.beginPath();
+    ctx.arc(rel.x, rel.y, (rel.r + 8) * pulse, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(255,92,138,0.85)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  }
   ctx.save();
   ctx.shadowColor = 'rgba(0,0,0,0.4)';
   ctx.shadowBlur = 10;
@@ -1154,6 +1230,13 @@ function draw() {
   floor.addColorStop(1, '#1d0818');
   ctx.fillStyle = floor;
   ctx.fillRect(0, 0, W, H);
+
+  const shaking = state.elapsed < shakeUntil;
+  ctx.save();
+  if (shaking) {
+    const left = shakeUntil - state.elapsed;
+    ctx.translate(Math.sin(left * 70) * shakeMag, Math.cos(left * 53) * shakeMag);
+  }
 
   ctx.save();
   ctx.translate(W / 2, H / 2);
@@ -1206,6 +1289,7 @@ function draw() {
   }
 
   drawParticles();
+  ctx.restore();
 }
 
 function drawExit() {
@@ -1990,6 +2074,85 @@ test('core-14-retry-resets', () => {
   return true;
 });
 
+test('core-15-audio-mute', () => {
+  resetRun();
+  const wasMuted = !audioEnabled;
+  try {
+    setMuted(true);
+    const before = audioStats.played;
+    beep(440, 0.05);
+    if (audioStats.played !== before) return 'beep counted while muted';
+    setMuted(false);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z' }));
+    keys.delete('z');
+    beep(440, 0.05);
+    if (!(audioStats.played > before)) return 'beep not counted after unmute';
+    const g = gestureSeen;
+    const c0 = audioStats.played;
+    gestureSeen = false;
+    beep(440, 0.05);
+    if (audioStats.played !== c0) return 'beep counted before a gesture';
+    gestureSeen = g;
+  } finally {
+    setMuted(wasMuted);
+  }
+  return true;
+});
+
+test('core-15-reduced-motion', () => {
+  const orig = window.matchMedia;
+  try {
+    window.matchMedia = (q) => ({
+      matches: /prefers-reduced-motion/.test(q), media: q,
+      addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}
+    });
+    applyMotionPreference();
+    if (!reducedMotion) return 'flag not set from matchMedia';
+    if (particleCap() > 16) return 'cap not lowered (' + particleCap() + ')';
+    particles.length = 0;
+    for (let i = 0; i < 50; i++) spawnParticles('samosa', 100, 100, 20);
+    if (particles.length > particleCap()) return 'particles ' + particles.length + ' > cap ' + particleCap();
+  } finally {
+    window.matchMedia = orig;
+    applyMotionPreference();
+    particles.length = 0;
+  }
+  if (reducedMotion) return 'flag did not reset';
+  return true;
+});
+
+test('core-loop-complete', () => {
+  resetRun();
+  relativesEnabled = true;
+  const s = samosas[0];
+  player.x = s.x;
+  player.y = s.y;
+  step(CONFIG.fixedDt);
+  if (samosaCount < 1) return 'samosa not collected';
+  player.x = EXIT.x + EXIT.w / 2;
+  player.y = EXIT.y + EXIT.h / 2;
+  step(CONFIG.fixedDt);
+  if (winOverlay.hidden) return 'win overlay not shown';
+  document.getElementById('win-next').click();
+  if (functionIndex !== 1) return 'NEXT did not advance (function ' + functionIndex + ')';
+  if (!winOverlay.hidden) return 'win overlay still visible';
+  for (let i = 0; i < 3; i++) {
+    state.invulnerableUntil = 0;
+    const rel = relatives[0];
+    rel.state = 'chase';
+    rel.detection = 100;
+    rel.x = player.x + rel.r + player.r - 2;
+    rel.y = player.y;
+    step(CONFIG.fixedDt);
+  }
+  if (lossOverlay.hidden) return 'loss overlay not shown after three catches';
+  document.getElementById('retry-btn').click();
+  if (functionIndex !== 0) return 'retry function ' + functionIndex;
+  if (hearts !== 3) return 'retry hearts ' + hearts;
+  if (runScore !== 0) return 'retry score ' + runScore;
+  return true;
+});
+
 window.__bw = {
   CONFIG: CONFIG,
   player: player,
@@ -2033,6 +2196,9 @@ window.__bw = {
   audioStats: audioStats,
   beep: beep,
   noteGesture: noteGesture,
+  applyMotionPreference: applyMotionPreference,
+  particleCap: particleCap,
+  isReducedMotion: () => reducedMotion,
   getHearts: () => hearts,
   getSamosaCount: () => samosaCount,
   getFunctionIndex: () => functionIndex,
