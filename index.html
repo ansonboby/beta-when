@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BETA, WHEN?</title>
 <style>
   :root { --ink: #2a0f24; --cream: #ffe9c7; --marigold: #ffb347; --pink: #ff5c8a; }
@@ -18,7 +18,7 @@
     padding: 0.6em 1.4em; font-weight: 700; cursor: pointer; }
   button:active { transform: translateY(1px); }
   #title-overlay { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center;
-    justify-content: center; gap: 2vmin; padding: 4vmin; text-align: center;
+    justify-content: center; gap: 2vmin; padding: 4vmin; text-align: center; overflow-y: auto;
     background: radial-gradient(circle at 50% 30%, rgba(255,92,138,0.25), rgba(20,8,18,0.94) 70%);
     font-size: clamp(12px, 2vmin, 20px); }
   #title-overlay h1 { margin: 0; font-size: clamp(30px, 8vmin, 84px); color: var(--marigold);
@@ -71,10 +71,16 @@ const player = { x: SPAWN.x, y: SPAWN.y, r: CONFIG.playerRadius, speed: CONFIG.p
 
 const SOLIDS = [
   { x: 600, y: 40, w: 400, h: 120, label: 'STAGE', color: '#6b2a4a' },
-  { x: 120, y: 620, w: 300, h: 120, label: 'BUFFET', color: '#7a3b1f' }
+  { x: 120, y: 620, w: 300, h: 120, label: 'BUFFET', color: '#7a3b1f' },
+  { x: 1200, y: 260, w: 220, h: 140, label: 'SOFA', color: '#5c2a63' },
+  { x: 950, y: 660, w: 260, h: 120, label: 'DINING', color: '#4a3a6b' },
+  { x: 1420, y: 660, w: 100, h: 100, label: 'PLANT', color: '#2f5d3a' },
+  { x: 420, y: 300, w: 64, h: 64, label: 'AUNTY', color: '#8a2f4f' }
 ];
 
 const keys = new Set();
+
+const pointer = { active: false, x: 0, y: 0, type: 'mouse' };
 
 function resetPlayer() {
   player.x = SPAWN.x;
@@ -125,6 +131,17 @@ function step(dt) {
     const len = Math.hypot(ix, iy);
     player.vx = (ix / len) * player.speed;
     player.vy = (iy / len) * player.speed;
+  } else if (pointer.active) {
+    const dx = pointer.x - player.x;
+    const dy = pointer.y - player.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > 6) {
+      player.vx = (dx / dist) * player.speed;
+      player.vy = (dy / dist) * player.speed;
+    } else {
+      player.vx = 0;
+      player.vy = 0;
+    }
   } else {
     player.vx = 0;
     player.vy = 0;
@@ -245,6 +262,38 @@ window.addEventListener('keyup', (e) => keys.delete(keyName(e)));
 window.addEventListener('blur', () => keys.clear());
 window.addEventListener('resize', fitCanvas);
 
+function toWorld(e) {
+  const rect = canvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return { x: player.x, y: player.y };
+  return {
+    x: (e.clientX - rect.left) * (CONFIG.hall.w / rect.width),
+    y: (e.clientY - rect.top) * (CONFIG.hall.h / rect.height)
+  };
+}
+
+// pointerType is recorded so mouse drag and touch drag steer identically.
+canvas.addEventListener('pointerdown', (e) => {
+  const p = toWorld(e);
+  pointer.active = true;
+  pointer.x = p.x;
+  pointer.y = p.y;
+  pointer.type = e.pointerType || 'mouse';
+  try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* synthetic events have no capture */ }
+  e.preventDefault();
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (!pointer.active) return;
+  const p = toWorld(e);
+  pointer.x = p.x;
+  pointer.y = p.y;
+  pointer.type = e.pointerType || pointer.type;
+  e.preventDefault();
+});
+window.addEventListener('pointerup', () => { pointer.active = false; });
+window.addEventListener('pointercancel', () => { pointer.active = false; });
+canvas.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+canvas.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+
 playBtn.addEventListener('click', startGame);
 
 function readBest() {
@@ -296,11 +345,66 @@ test('core-01-boot', () => {
   return true;
 });
 
+test('core-02-bounds', () => {
+  const edges = [
+    { name: 'left', start: { x: 40, y: 460 }, key: 'arrowleft', ok: () => player.x >= player.r - 0.01 },
+    { name: 'right', start: { x: CONFIG.hall.w - 40, y: 460 }, key: 'arrowright', ok: () => player.x <= CONFIG.hall.w - player.r + 0.01 },
+    { name: 'top', start: { x: 300, y: 40 }, key: 'arrowup', ok: () => player.y >= player.r - 0.01 },
+    { name: 'bottom', start: { x: 800, y: CONFIG.hall.h - 40 }, key: 'arrowdown', ok: () => player.y <= CONFIG.hall.h - player.r + 0.01 }
+  ];
+  for (const e of edges) {
+    resetPlayer();
+    player.x = e.start.x;
+    player.y = e.start.y;
+    keys.add(e.key);
+    for (let i = 0; i < 240; i++) step(CONFIG.fixedDt);
+    keys.delete(e.key);
+    if (!e.ok()) return 'escaped ' + e.name + ' edge (x=' + player.x + ', y=' + player.y + ')';
+  }
+  return true;
+});
+
+test('core-02-solid-block', () => {
+  const buffet = SOLIDS.find((r) => r.label === 'BUFFET');
+  if (!buffet) return 'buffet missing';
+  resetPlayer();
+  player.x = buffet.x - 40;
+  player.y = buffet.y + buffet.h / 2;
+  keys.add('arrowright');
+  for (let i = 0; i < 120; i++) step(CONFIG.fixedDt);
+  keys.delete('arrowright');
+  const inside = player.x + player.r > buffet.x && player.x - player.r < buffet.x + buffet.w &&
+    player.y + player.r > buffet.y && player.y - player.r < buffet.y + buffet.h;
+  if (inside) return 'player entered buffet';
+  if (player.x > buffet.x) return 'player tunnelled past buffet (x=' + player.x + ')';
+  return true;
+});
+
+test('core-02-touch', () => {
+  resetPlayer();
+  const rect = canvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return 'canvas has no layout size';
+  const target = { x: player.x + 200, y: player.y };
+  const clientX = rect.left + target.x * (rect.width / CONFIG.hall.w);
+  const clientY = rect.top + target.y * (rect.height / CONFIG.hall.h);
+  canvas.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', clientX: clientX, clientY: clientY, bubbles: true, pointerId: 7 }));
+  if (!pointer.active) return 'pointerdown did not activate';
+  if (pointer.type !== 'touch') return 'pointerType not recorded (' + pointer.type + ')';
+  const x0 = player.x;
+  for (let i = 0; i < 30; i++) step(CONFIG.fixedDt);
+  if (!(pointer.x > x0)) return 'pointer target not set';
+  if (!(player.x > x0)) return 'player did not follow pointer';
+  window.dispatchEvent(new PointerEvent('pointerup', { pointerType: 'touch', bubbles: true, pointerId: 7 }));
+  if (pointer.active) return 'pointerup did not deactivate';
+  return true;
+});
+
 window.__bw = {
   CONFIG: CONFIG,
   player: player,
   SOLIDS: SOLIDS,
   keys: keys,
+  pointer: pointer,
   state: state,
   resolveCollision: resolveCollision,
   step: step,
