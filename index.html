@@ -31,11 +31,13 @@
 </head>
 <body>
 <div id="stage"><canvas id="game-canvas"></canvas></div>
-<div id="hud"><span id="function-label">Function 1</span></div>
+<div id="hud"><span id="function-label">Function 1</span><button id="mute-btn" type="button">Sound: on</button></div>
 <div id="title-overlay">
   <h1>BETA, WHEN?</h1>
   <p class="tagline">Survive the family function.</p>
   <ul>
+    <li><strong>Desktop:</strong> WASD or arrow keys to move. Space / E / Q for tactics.</li>
+    <li><strong>Mobile:</strong> drag anywhere on the hall to move. Three on-screen buttons for tactics (arriving in the next build of this file).</li>
     <li>Dodge relatives and their questions.</li>
     <li>Eat a samosa before you try to leave.</li>
     <li>Use your tactics: distract, fake a call, say NO.</li>
@@ -256,6 +258,7 @@ const MOVE_KEYS = new Set(['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowlef
 window.addEventListener('keydown', (e) => {
   const k = keyName(e);
   keys.add(k);
+  if (k === 'm') toggleMute();
   if (MOVE_KEYS.has(k) || k === ' ') e.preventDefault();
 });
 window.addEventListener('keyup', (e) => keys.delete(keyName(e)));
@@ -296,13 +299,61 @@ canvas.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false
 
 playBtn.addEventListener('click', startGame);
 
-function readBest() {
+const muteBtn = document.getElementById('mute-btn');
+
+// localStorage can throw in private mode or be blocked on file://, so every access
+// goes through this wrapper with an in-memory fallback (T-01-03).
+const storage = (() => {
+  const mem = {};
+  let ls = null;
   try {
-    const n = parseInt(localStorage.getItem('bw.best') || '0', 10);
-    return Number.isFinite(n) && n > 0 ? n : 0;
+    ls = window.localStorage;
+    const probe = '__bw_probe__';
+    ls.setItem(probe, '1');
+    ls.removeItem(probe);
   } catch (err) {
-    return 0;
+    ls = null;
   }
+  return {
+    available: ls !== null,
+    get(k) {
+      if (ls) {
+        try { return ls.getItem(k); } catch (err) { /* fall through to memory */ }
+      }
+      return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null;
+    },
+    set(k, v) {
+      mem[k] = v;
+      if (ls) {
+        try { ls.setItem(k, v); } catch (err) { /* private mode: memory fallback */ }
+      }
+    }
+  };
+})();
+
+let audioEnabled = storage.get('bw.muted') !== 'true';
+
+function renderMute() {
+  muteBtn.textContent = audioEnabled ? 'Sound: on' : 'Sound: off';
+  muteBtn.setAttribute('aria-pressed', String(!audioEnabled));
+}
+
+function setMuted(muted) {
+  audioEnabled = !muted;
+  storage.set('bw.muted', muted ? 'true' : 'false');
+  renderMute();
+}
+
+function toggleMute() {
+  setMuted(audioEnabled);
+}
+
+muteBtn.addEventListener('click', toggleMute);
+renderMute();
+
+function readBest() {
+  const n = parseInt(storage.get('bw.best') || '0', 10);
+  return Number.isFinite(n) && n > 0 ? n : 0;
 }
 bestScoreEl.textContent = 'Best: ' + readBest();
 
@@ -399,12 +450,36 @@ test('core-02-touch', () => {
   return true;
 });
 
+test('core-03-mute', () => {
+  const before = audioEnabled;
+  toggleMute();
+  if (audioEnabled === before) return 'flag did not change';
+  const expected = audioEnabled ? 'false' : 'true';
+  let stored = storage.get('bw.muted');
+  if (storage.available) {
+    try { stored = localStorage.getItem('bw.muted'); } catch (err) { return 'localStorage threw: ' + err.message; }
+  }
+  if (stored !== expected) return 'stored=' + stored + ' expected=' + expected;
+  toggleMute();
+  if (audioEnabled !== before) return 'flag did not restore';
+  return true;
+});
+
+test('core-03-rules', () => {
+  const txt = titleOverlay.textContent;
+  if (!/WASD/.test(txt)) return 'missing WASD';
+  if (!/drag/i.test(txt)) return 'missing drag';
+  return true;
+});
+
 window.__bw = {
   CONFIG: CONFIG,
   player: player,
   SOLIDS: SOLIDS,
   keys: keys,
   pointer: pointer,
+  storage: storage,
+  toggleMute: toggleMute,
   state: state,
   resolveCollision: resolveCollision,
   step: step,
