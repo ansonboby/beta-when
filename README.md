@@ -1,6 +1,8 @@
 # BETA, WHEN?
 
-A browser-playable social-stealth arcade game about surviving an Indian family function. You are the cousin everyone wants to grill: dodge relatives' vision cones, redirect the gossip, fake an office call, say NO. once, grab a samosa, and escape before they corner you.
+![BETA, WHEN? key art](media/og.jpg)
+
+A survivor-style arcade game about an Indian family function that never ends. Relatives pour in from every side with questions, and your only way out is to keep moving, collect the gossip, and grow your tactics until you can survive the whole function.
 
 Built for **LARPATHON 2026** (Turn Your Real Problem Into a Playable Game).
 
@@ -8,28 +10,29 @@ Built for **LARPATHON 2026** (Turn Your Real Problem Into a Playable Game).
 - https://beta-when.vercel.app
 - https://ansonboby.github.io/beta-when/
 
-**90-second demo video:** https://ansonboby.github.io/beta-when/media/beta-when-demo.mp4
+**Demo video:** https://ansonboby.github.io/beta-when/media/beta-when-demo.mp4
 
 ## The real problem, and how the game solves it
 
 | Real problem | Game element | How you solve it |
 | --- | --- | --- |
-| Relatives patrol the room and spot you | Vision cones with line-of-sight occlusion | Stay out of the cones, break line of sight behind cover |
-| The BETA! meter fills while you are seen | Detection meter + chase | Get out of sight before it fills, or outrun the question |
-| Everyone converges on you at once | **DISTRACT** (3 charges) | Drop a gossip line that lures relatives to the stage |
-| You need a moment to breathe | **FAKE CALL** (hold) | Relatives ignore you, but the battery drains; at zero the ringtone gives you away |
-| Someone won't take no for an answer | **"NO." boundary** (1 per function) | Shockwave shoves and stuns nearby relatives, at a score cost |
-| You can't leave empty-handed | Samosas + locked exit | Eat a samosa to unlock the exit |
-| It never ends | 8 named functions | Each function is harder; best score persists |
+| Relatives keep arriving with questions | Endless waves of Aunty, Uncle, Cousin, Kid and Granny | Keep moving and never let the swarm corner you |
+| Every question drains you | Contact damage against your HP bar | Kite the crowd, break contact, grab healing samosas |
+| Gossip spreads whether you want it or not | Gossip XP orbs dropped by defeated relatives | Walk into them to level up |
+| You grow more confident with every function | Level-up upgrade screen | Pick a tactic or passive and build your own run |
+| You need real tactics, not just dodging | Eight auto-firing tactics | Chappal boomerang, gossip aura, chai spray, samosa bomb, "NO." boundary, fake call strike, uncle's belt, deflect question |
+| It never ends | Five-minute run with elites at 2:00 and Granny at 4:00 | Survive to the end of the function to win |
+
+Every tactic is a move people actually use: redirect the gossip, offer chai, shove back with a NO., throw food, fake an office call, or turn the question around.
 
 ## Controls
 
 | Action | Desktop | Mobile |
 | --- | --- | --- |
-| Move | WASD / arrow keys | Drag anywhere on the hall |
-| DISTRACT | `E` | DISTRACT button |
-| FAKE CALL | Hold `Space` | Hold CALL button |
-| NO. boundary | `Q` | NO. button |
+| Move | WASD / arrow keys | Drag anywhere (virtual joystick) |
+| Tactics | Fire automatically | Fire automatically |
+| Pick upgrade | `1` / `2` / `3` or click a card | Tap a card |
+| Pause | `Esc` or `P` | ❚❚ button |
 | Mute | `M` | Sound button |
 
 ## How to run
@@ -40,4 +43,4 @@ Open `index.html` in a browser. That is the whole game: one file, Canvas 2D, DOM
 
 **BETA, WHEN?**
 
-Every Indian family function is already a stealth game: relatives patrol with question-shaped vision cones and the only exit is past aunty's favourite question. BETA, WHEN? turns dodging "beta, when?" into an arcade game where you distract with gossip, fake an office call, say NO., eat a samosa, and escape.
+Every Indian family function is already a survival game: the relatives keep spawning, every one of them has a question, and the only exit is on the other side of the room. BETA, WHEN? turns that into an arcade run where you kite the crowd, collect the gossip, level up real tactics like chai and a well-timed NO., and try to survive five minutes of the function.
