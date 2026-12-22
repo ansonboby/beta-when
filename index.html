@@ -110,20 +110,29 @@ const SOLIDS = [
   { x: 120, y: 620, w: 300, h: 120, label: 'BUFFET', color: '#7a3b1f' },
   { x: 1200, y: 260, w: 220, h: 140, label: 'SOFA', color: '#5c2a63' },
   { x: 950, y: 660, w: 260, h: 120, label: 'DINING', color: '#4a3a6b' },
-  { x: 1420, y: 660, w: 100, h: 100, label: 'PLANT', color: '#2f5d3a' },
-  { x: 420, y: 300, w: 64, h: 64, label: 'AUNTY', color: '#8a2f4f' }
+  { x: 1420, y: 660, w: 100, h: 100, label: 'PLANT', color: '#2f5d3a' }
 ];
 
 // ---- Relatives & stealth ----
 
 const QUESTIONS = {
-  aunty: ['Beta, when?', 'Salary?', "Sharma's son earns 40 LPA."]
+  aunty: ['Beta, when?', 'Salary?', "Sharma's son earns 40 LPA."],
+  uncle: ['You got fat!', 'Settled or not?', 'What is your package?'],
+  cousin: ['Still single?', 'Which app do you work for?', 'When is the wedding?']
 };
 
 const RELATIVE_ARCHETYPES = {
   aunty: {
     name: 'Aunty', coneRange: 260, fovDeg: 70, speed: 70, chaseSpeed: 84, r: 20,
     color: 'rgba(255,92,138,0.20)', edge: '#ff5c8a', questions: QUESTIONS.aunty
+  },
+  uncle: {
+    name: 'Uncle', coneRange: 360, fovDeg: 100, speed: 50, chaseSpeed: 60, r: 24,
+    color: 'rgba(255,179,71,0.20)', edge: '#ffb347', questions: QUESTIONS.uncle
+  },
+  cousin: {
+    name: 'Cousin', coneRange: 180, fovDeg: 45, speed: 130, chaseSpeed: 156, r: 18,
+    color: 'rgba(94,231,223,0.20)', edge: '#5ee7df', questions: QUESTIONS.cousin
   }
 };
 
@@ -149,7 +158,9 @@ function makeRelative(key, x, y, waypoints) {
 }
 
 const relatives = [
-  makeRelative('aunty', 300, 190, [{ x: 300, y: 190 }, { x: 540, y: 190 }, { x: 540, y: 110 }, { x: 320, y: 110 }])
+  makeRelative('aunty', 300, 190, [{ x: 300, y: 190 }, { x: 540, y: 190 }, { x: 540, y: 110 }, { x: 320, y: 110 }]),
+  makeRelative('uncle', 1360, 460, [{ x: 1360, y: 460 }, { x: 1500, y: 460 }, { x: 1500, y: 180 }, { x: 1300, y: 180 }]),
+  makeRelative('cousin', 220, 800, [{ x: 220, y: 800 }, { x: 90, y: 800 }, { x: 90, y: 620 }, { x: 220, y: 620 }])
 ];
 
 const keys = new Set();
@@ -497,11 +508,15 @@ function drawRelative(rel) {
   ctx.arc(rel.x, rel.y, rel.r, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
-  ctx.fillStyle = '#2a0f24';
-  ctx.font = '700 15px "Trebuchet MS", sans-serif';
+  const tagY = rel.y + rel.r + 12;
+  ctx.font = '700 14px "Trebuchet MS", sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(rel.name, rel.x, rel.y);
+  const tw = ctx.measureText(rel.name).width;
+  ctx.fillStyle = 'rgba(20,8,18,0.75)';
+  ctx.fillRect(rel.x - tw / 2 - 6, tagY - 9, tw + 12, 18);
+  ctx.fillStyle = rel.arch.edge;
+  ctx.fillText(rel.name, rel.x, tagY);
   if (rel.state === 'chase') drawBubble(rel);
 }
 
@@ -941,6 +956,21 @@ test('core-04-cone-clipped', () => {
   for (const p of poly) maxY = Math.max(maxY, p.y);
   if (!(maxY > rel.y)) return 'cone has no extent';
   if (!(maxY < 740)) return 'cone not clipped by buffet (maxY=' + maxY + ')';
+  return true;
+});
+
+test('core-07-archetype-tells', () => {
+  const A = RELATIVE_ARCHETYPES;
+  if (!(A.uncle.coneRange > A.aunty.coneRange && A.aunty.coneRange > A.cousin.coneRange)) return 'cone range order';
+  if (!(A.uncle.fovDeg > A.aunty.fovDeg && A.aunty.fovDeg > A.cousin.fovDeg)) return 'fov order';
+  if (!(A.cousin.speed > A.aunty.speed && A.aunty.speed > A.uncle.speed)) return 'speed order';
+  return true;
+});
+
+test('core-07-three-spawned', () => {
+  for (const key of ['aunty', 'uncle', 'cousin']) {
+    if (!relatives.some((r) => r.key === key)) return 'missing ' + key;
+  }
   return true;
 });
 
