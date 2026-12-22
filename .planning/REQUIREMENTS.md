@@ -7,9 +7,9 @@
 
 ### Game shell & controls
 
-- [ ] **CORE-01**: Game loads from a single `index.html` with no network requests, shows a title overlay with rules + Play button + best score, and renders without console errors.
-- [ ] **CORE-02**: Player moves with WASD/arrows on desktop and pointer drag (touch) on mobile; solid furniture, stage, buffet and relatives block movement and keep the player in bounds.
-- [ ] **CORE-03**: Mute button (persisted in localStorage) and a title/rules screen that explains all controls (keyboard and touch).
+- [x] **CORE-01**: Game loads from a single `index.html` with no network requests, shows a title overlay with rules + Play button + best score, and renders without console errors.
+- [x] **CORE-02**: Player moves with WASD/arrows on desktop and pointer drag (touch) on mobile; solid furniture, stage, buffet and relatives block movement and keep the player in bounds.
+- [x] **CORE-03**: Mute button (persisted in localStorage) and a title/rules screen that explains all controls (keyboard and touch).
 
 ### Relatives & stealth
 
@@ -57,7 +57,8 @@
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| CORE-01..15 | Phase 1 | Pending |
+| CORE-01..03 | Phase 1 | Complete (01-01) |
+| CORE-04..15 | Phase 1 | Pending |
 | SHIP-01..04 | Phase 2 | Pending |
 
 **Coverage:**

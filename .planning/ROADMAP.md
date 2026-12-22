@@ -25,7 +25,7 @@ One focused milestone: ship a complete, playable family-function stealth game an
 
 Plans:
 **Wave 1**
-- [ ] 01-01-PLAN.md — Single-file shell: title/rules, canvas loop, movement + collision, mute, self-test harness
+- [x] 01-01-PLAN.md — Single-file shell: title/rules, canvas loop, movement + collision, mute, self-test harness
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 01-02-PLAN.md — Relatives: three archetypes, vision cones + LOS, BETA! detection, chase, hearts, respawn, loss

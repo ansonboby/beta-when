@@ -1,19 +1,19 @@
 ---
 gsd_state_version: "1.0"
 milestone: v1.0
-current_phase: 1
+current_phase: 01
 current_phase_name: The Function
-status: planning
-stopped_at: Planning-only repo + GSD setup complete; waiting for plan approval
-last_updated: "2026-12-22T07:39:30.582Z"
+status: executing
+stopped_at: Completed 01-01-PLAN.md
+last_updated: "2026-12-22T07:49:52Z"
 last_activity: 2026-12-22
-last_activity_desc: Fresh planning-only folder and public repo created; Phase 1 plan awaits user approval
-state_head: 9daa6976255723398dd80798b8b7ed37b8df90e1
+last_activity_desc: Completed plan 01-01 (game shell)
+state_head: 790da66c33d18da15d422b8230e5a8a78df84442
 progress:
   total_phases: 2
   completed_phases: 0
   total_plans: 4
-  completed_plans: 0
+  completed_plans: 1
 ---
 
 # Project State
@@ -23,22 +23,21 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-22)
 
 **Core value:** Every mechanic maps to a real tactic for surviving family-function small talk.
-**Current focus:** Phase 1 — The Function
+**Current focus:** Phase 01 — The Function
 
 ## Current Position
 
-Phase: 1 (The Function) — READY TO EXECUTE
-Plan: 4 plans written (`phases/01-the-function/01-01..01-04-PLAN.md`, waves 1-4) — awaiting user approval
-Status: Ready to execute (plans passed requirements + decision coverage gates)
-Last activity: 2026-12-22 — fresh planning-only folder + public repo created; plan awaits approval
+Phase: 01 (The Function) — EXECUTING
+Plan: 2 of 4 (01-01 complete)
+Status: Executing Phase 01
+Last activity: 2026-12-22 — Completed plan 01-01 (game shell)
 
-Progress: [░░░░░░░░░░] 0%
+Progress: [██▌░░░░░░░] 25%
 
 ## Handoff (main agent — read first)
 
-- **Planning only so far.** There is no `index.html`, app code, or deployment in this repo yet.
-- Read first: `PROJECT.md`, `REQUIREMENTS.md`, `ROADMAP.md`, `phases/01-the-function/01-CONTEXT.md`, then plans `phases/01-the-function/01-01..01-04-PLAN.md` (execution order = wave order).
-- **Do not write code until the user has reviewed and approved the plan.** The user's workflow is: plan → their go-ahead → build.
+- **Phase 1 in progress.** 01-01 is complete: `index.html` exists with the title screen, canvas loop, movement + collision, pointer drag, mute persistence and a 6-case self-test harness (`?selftest=1`). Next up: 01-02 (relatives, vision cones, detection, chase, hearts).
+- Read first: `PROJECT.md`, `REQUIREMENTS.md`, `ROADMAP.md`, `phases/01-the-function/01-CONTEXT.md`, then plans `phases/01-the-function/01-01..01-04-PLAN.md` (execution order = wave order) and `01-01-SUMMARY.md`.
 - Phase 1 is locked to `CORE-01..CORE-15`: one self-contained `index.html` (Canvas 2D, DOM overlays, WebAudio, localStorage; no build step, no dependencies, no network calls, no AI), verified in a real browser at 390×844 and 1920×1080.
 - Then Phase 2 (`SHIP-01..SHIP-04`): GitHub Pages/Vercel deploy, visual QA screenshots, 90-second demo video, README mechanics table + Devpost two sentences.
 - Hard deadline: **6:00 PM IST on Dec 22, 2026** (video, public repo, playable link, Devpost copy are all required).
@@ -48,19 +47,19 @@ Progress: [░░░░░░░░░░] 0%
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 0
-- Average duration: -
-- Total execution time: 0 hours
+- Total plans completed: 1
+- Average duration: 9min
+- Total execution time: 0.15 hours
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
-| - | - | - | - |
+| 01 | 1 | 9min | 9min |
 
 **Recent Trend:**
-- Last 5 plans: none yet
-- Trend: n/a
+- Last 5 plans: 01-01 (9min)
+- Trend: n/a (first plan)
 
 *Updated after each plan completion*
 
@@ -74,11 +73,13 @@ Progress: [░░░░░░░░░░] 0%
 - Three relative archetypes (Aunty / Uncle / Cousin) share one state machine with distinct cone range, FOV, and speed.
 - 8 named functions then repeat with scaling relative count/speed/cone length; best score in localStorage.
 - Tone: playful, memeable Indian family function; every mechanic mirrors a real tactic.
+- Storage access wrapped in try/catch with an in-memory fallback (private mode safe); pointer steering shares one path for mouse and touch via pointerType.
+- Self-test harness: `?selftest=1` runs named `core-NN-*` cases; the inline script is wrapped in GAME_SCRIPT_START/END markers for `node --check`.
 
 ### Pending Todos
 
-- User reviews Phase 1 plan and gives explicit go-ahead.
-- Main agent executes Phase 1 after approval, then Phase 2.
+- Execute plans 01-02, 01-03, 01-04 (relatives → tactics → loop completion).
+- Then Phase 2: deploy, QA, demo video, Devpost copy.
 
 ### Blockers/Concerns
 
@@ -86,6 +87,6 @@ Progress: [░░░░░░░░░░] 0%
 
 ## Session Continuity
 
-Last session: 2026-12-22 12:52 IST
-Stopped at: Planning-only repo + GSD setup complete; waiting for plan approval
+Last session: 2026-12-22 13:19 IST
+Stopped at: Completed 01-01-PLAN.md
 Resume file: None
