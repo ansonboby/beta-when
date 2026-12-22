@@ -21,10 +21,13 @@ One focused milestone: ship a complete, playable family-function stealth game an
   3. DISTRACT visibly lures all relatives to the stage, FAKE CALL makes relatives ignore the player while battery drains, and "NO." shoves nearby relatives with a score penalty.
   4. The exit stays locked until at least one samosa is collected; escaping shows the win breakdown and advances to Function 2 with more relatives.
   5. Desktop keyboard and mobile touch controls both complete the loop; layout fits 390×844 and 1920×1080.
-**Plans**: 1 plan
+**Plans**: 4 plans
 
 Plans:
-- [ ] 01-01: Build the complete single-file game and verify every tactic + loop end to end.
+- [ ] 01-01-PLAN.md — Single-file shell: title/rules, canvas loop, movement + collision, mute, self-test harness
+- [ ] 01-02-PLAN.md — Relatives: three archetypes, vision cones + LOS, BETA! detection, chase, hearts, respawn, loss
+- [ ] 01-03-PLAN.md — Tactics: DISTRACT, FAKE CALL with battery/ringtone, "NO." boundary, touch buttons
+- [ ] 01-04-PLAN.md — Loop completion: samosas + exit gate, score breakdown, 8 functions, best score, result screens, juice
 
 ### Phase 2: Escape & Submit
 **Goal**: The game is publicly playable from a fresh GitHub repo and both hosting URLs, verified visually, and packaged with a 90-second demo video and submission copy.
