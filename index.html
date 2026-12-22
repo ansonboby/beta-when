@@ -314,6 +314,10 @@ const FURNITURE = [
   { kind: 'buffet', x: 320, y: 880, w: 220, h: 90 },
   { kind: 'rangoli', x: 800, y: 270 },
   { kind: 'rangoli-teal', x: 2200, y: 330 },
+  { kind: 'rangoli', x: 1300, y: 900 },
+  { kind: 'diya', x: 1300, y: 480 },
+  { kind: 'diya', x: 700, y: 900 },
+  { kind: 'diya', x: 1900, y: 900 },
   { kind: 'diya', x: 300, y: 300 },
   { kind: 'diya', x: 2260, y: 1500 },
   { kind: 'diya', x: 350, y: 1520 },
@@ -1619,8 +1623,10 @@ function updateHud() {
 function drawBackground(g) {
   ensureFloor();
   if (floorCanvas) {
+    g.globalAlpha = 0.62;
     g.drawImage(floorCanvas, 0, 0);
-    g.fillStyle = '#14051078';
+    g.globalAlpha = 1;
+    g.fillStyle = '#14051090';
     g.fillRect(0, 0, WORLD.w, WORLD.h);
     g.fillStyle = FUNCTION_TINTS[functionTier % FUNCTION_TINTS.length];
     g.fillRect(0, 0, WORLD.w, WORLD.h);
@@ -1671,8 +1677,8 @@ function drawDecor(g) {
     if (f.kind === 'sofa') drawSprite(g, 'prop-sofa', f.x, f.y, 92, { bottom: f.h / 2 });
     else if (f.kind === 'dining') drawSprite(g, 'prop-table', f.x, f.y, 108, { bottom: f.h / 2 });
     else if (f.kind === 'buffet') drawSprite(g, 'prop-buffet', f.x, f.y, 84, { bottom: f.h / 2 });
-    else if (f.kind === 'rangoli') drawSprite(g, 'prop-rangoli', f.x, f.y, 210, { bottom: 95 });
-    else if (f.kind === 'rangoli-teal') drawSprite(g, 'prop-rangoli-teal', f.x, f.y, 140, { bottom: 62 });
+    else if (f.kind === 'rangoli') drawSprite(g, 'prop-rangoli', f.x, f.y, 170, { bottom: 76, alpha: 0.45 });
+    else if (f.kind === 'rangoli-teal') drawSprite(g, 'prop-rangoli-teal', f.x, f.y, 140, { bottom: 62, alpha: 0.8 });
     else if (f.kind === 'diya') drawSprite(g, 'prop-diya', f.x, f.y, 30, { bottom: 10 });
   }
   // marigold garlands along the top
@@ -1956,7 +1962,7 @@ function render(dt) {
 
   const shakeX = state.shake ? rand(-state.shake, state.shake) : 0;
   const shakeY = state.shake ? rand(-state.shake, state.shake) : 0;
-  const ZOOM = clamp(Math.min(view.w, view.h) / 700, 1.0, 1.6);
+  const ZOOM = clamp(Math.min(view.w, view.h) / 520, 1.2, 2.3);
 
   // ---- world pass, rendered small then upscaled: this is what makes it pixel art
   const g = pctx;
