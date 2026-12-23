@@ -1,6 +1,6 @@
 # BETA, WHEN?
 
-A browser game about surviving an Indian family function. The relatives close in, trap you in conversation circles, and the BETA! meter fills while they grill you. Answer, deflect the gossip onto someone else, or spend your one NO. Survive three minutes, then escape through the exit.
+A family-function fighting game. The relatives queue up with questions, and the only way out is through them: punch, kick, block, fire off a **BETA, WHEN?** question special, and finish it with a **NO.** super.
 
 Built for **LARPATHON 2026** (Turn Your Real Problem Into a Playable Game).
 
@@ -12,29 +12,24 @@ Built for **LARPATHON 2026** (Turn Your Real Problem Into a Playable Game).
 
 | Real problem | Game element | How you solve it |
 | --- | --- | --- |
-| Relatives corner you with questions | Conversation circles that close in | Keep moving, break away, never get surrounded |
-| "Beta, when?" drains your patience | The BETA! meter, filling while you are grilled | Answer to buy a moment, deflect, or shove back |
-| Everyone talks about everyone | **DEFLECT** | Turn the question onto another relative and let them grill each other |
-| Some questions need a hard stop | **NO.** (once per function) | Shove and stun the whole circle, at a score cost |
-| You need a breather | **CALL** (hold) | Relatives leave you alone while your battery drains; at zero, the ringtone gives you away |
-| You cannot leave until dinner | Three-minute timer + locked exit | Survive to "dinner is served", then reach the exit |
-| One function is never enough | Next Function progression | Keep your score and face tighter circles |
-
-Every tactic is a move people actually use: answer vaguely, redirect the gossip, say no, or take a fake call.
+| Relatives queue up with questions | A gauntlet of opponents: Aunty, Uncle, Cousin, then Granny | Win the round, face the next relative |
+| They never listen | Punch and kick | Close the distance and hit them before they hit you |
+| They gang up on you | Blocking | Hold block while facing them to cut damage; blocking from behind does nothing |
+| "Beta, when?" is a weapon | Question-mark special | Spend 50 meter to throw the question back at range |
+| You need one hard stop | **NO.** super | Spend a full meter for an area shove |
+| It never ends | Rounds and rising difficulty | Each relative is tougher; the best round persists |
 
 ## Controls
 
 | Action | Desktop | Mobile |
 | --- | --- | --- |
-| Move | WASD / arrow keys | Drag anywhere (virtual joystick) |
-| Answer | `1` or `E` | ANSWER button |
-| Deflect | `2` or `Q` | DEFLECT button |
-| NO. | `3` or `R` | NO. button |
-| Fake call | Hold `4` or `Space` | Hold CALL button |
-| Pause | `Esc` or `P` | ❚❚ button |
+| Move | `A` / `D` or arrows | ◀ ▶ buttons |
+| Punch | `J` | PUNCH |
+| Kick | `K` | KICK |
+| Block | Hold `L` | Hold BLOCK |
+| Special / Super | `U` (super when the meter is full) | BETA! |
+| Pause | `Esc` / `P` | ❚❚ |
 | Mute | `M` | Sound button |
-
-Pickups: chai cools the BETA meter, a samosa restores a heart, a pink gem gives another deflect.
 
 ## How to run
 
@@ -44,4 +39,4 @@ Open `index.html` in a browser. That is the whole game: one file, Canvas 2D, DOM
 
 **BETA, WHEN?**
 
-Every Indian family function is already a survival game: the relatives close in, everyone has a question, and the only exit is on the other side of the room. BETA, WHEN? makes that playable: dodge the circles, answer or deflect the questions, spend your one NO., survive until dinner, and run for the exit.
+Every Indian family function is already a boss rush: the relatives line up, each one has a question, and none of them accept an answer. BETA, WHEN? turns that into a side-view fighter where you punch, kick and block your way through Aunty, Uncle and Cousin, throw their own "beta, when?" back at them, and finish with a well-earned NO.
